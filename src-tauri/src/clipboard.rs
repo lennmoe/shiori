@@ -14,7 +14,12 @@ pub fn copy_png(png: &[u8]) -> Result<(), String> {
     let img = image::load_from_memory(png)
         .map_err(|e| e.to_string())?
         .to_rgb8();
-    let dib = dib_from(&img);
+    copy_rgb(&img, png)
+}
+
+/// `png` must be the same picture as `img`, already encoded.
+pub fn copy_rgb(img: &RgbImage, png: &[u8]) -> Result<(), String> {
+    let dib = dib_from(img);
 
     open_clipboard()?;
     let result = unsafe { fill_clipboard(&dib, png) };
@@ -83,4 +88,29 @@ fn dib_from(img: &RgbImage) -> Vec<u8> {
         out.resize(row_start + stride, 0);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dib_rows_are_padded_bgr_from_the_bottom_up() {
+        let mut img = RgbImage::new(3, 2);
+        img.put_pixel(0, 0, image::Rgb([1, 2, 3]));
+        img.put_pixel(0, 1, image::Rgb([4, 5, 6]));
+
+        let dib = dib_from(&img);
+        let stride = 12;
+        assert_eq!(dib.len(), 40 + stride * 2);
+        assert_eq!(&dib[0..4], &40u32.to_le_bytes());
+        assert_eq!(&dib[4..8], &3i32.to_le_bytes());
+        assert_eq!(&dib[8..12], &2i32.to_le_bytes());
+        assert_eq!(&dib[14..16], &24u16.to_le_bytes());
+        assert_eq!(&dib[20..24], &((stride * 2) as u32).to_le_bytes());
+
+        assert_eq!(&dib[40..43], &[6, 5, 4]);
+        assert_eq!(&dib[40 + stride..43 + stride], &[3, 2, 1]);
+        assert_eq!(&dib[49..52], &[0, 0, 0]);
+    }
 }

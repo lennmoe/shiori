@@ -736,6 +736,8 @@
     "Press a key…": "Press a key…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.",
     "Capture sound": "Capture sound",
+    "Copy to the clipboard too": "Copy to the clipboard too",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Paste it right away in Discord or anywhere else. The file is saved either way.",
     "Folder": "Folder",
     "Screenshot folder": "Screenshot folder",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "Each VN gets its own folder in there. Screenshots already taken aren't moved.",

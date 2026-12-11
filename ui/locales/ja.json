@@ -740,6 +740,8 @@
     "Press a key…": "キーを押してください…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "クリックしてからキーか組み合わせを押してください（Escでキャンセル、Backspaceでオフ）。ゲームのウィンドウが前面にあるときだけ有効なので、ほかのプログラムはそのキーをそのまま使えます。",
     "Capture sound": "撮影音",
+    "Copy to the clipboard too": "クリップボードにもコピー",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Discordなどにすぐ貼り付けられます。ファイルはどちらでも保存されます。",
     "Folder": "フォルダー",
     "Screenshot folder": "スクリーンショットのフォルダー",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "VNごとにこの中にフォルダーが作られます。撮影済みのスクリーンショットは移動しません。",

@@ -742,6 +742,8 @@
     "Press a key…": "Aperte uma tecla…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "Clique e aperte a tecla ou combinação (Esc cancela, Backspace desativa). Só funciona quando a janela do jogo está na frente, então os outros programas continuam com a tecla.",
     "Capture sound": "Som de captura",
+    "Copy to the clipboard too": "Copiar também para a área de transferência",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Cole na hora no Discord ou em qualquer outro lugar. O arquivo é salvo de qualquer forma.",
     "Folder": "Pasta",
     "Screenshot folder": "Pasta das capturas",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "Cada VN ganha sua própria pasta aqui. Capturas já tiradas não são movidas.",

@@ -513,6 +513,12 @@ function screenshotsSection() {
           ),
         ),
       ),
+      toggle(
+        "Copy to the clipboard too",
+        store.settings.screenshot_clipboard !== false,
+        (on) => save({ screenshot_clipboard: on }),
+        "Paste it right away in Discord or anywhere else. The file is saved either way.",
+      ),
       el(
         "div",
         { class: "shots-folder" },

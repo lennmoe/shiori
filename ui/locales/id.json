@@ -736,6 +736,8 @@
     "Press a key…": "Tekan sebuah tombol…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "Klik, lalu tekan tombol atau kombinasinya (Esc untuk batal, Backspace untuk mematikan). Hanya berfungsi saat jendela game ada di depan, jadi program lain tetap bisa memakai tombol itu.",
     "Capture sound": "Suara tangkap",
+    "Copy to the clipboard too": "Salin juga ke papan klip",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Langsung tempel di Discord atau di mana saja. Filenya tetap disimpan.",
     "Folder": "Folder",
     "Screenshot folder": "Folder screenshot",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "Setiap VN punya foldernya sendiri di dalamnya. Screenshot yang sudah ada tidak dipindahkan.",

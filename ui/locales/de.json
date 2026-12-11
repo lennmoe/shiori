@@ -736,6 +736,8 @@
     "Press a key…": "Drücke eine Taste…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "Klicke darauf und drücke anschließend die gewünschte Taste oder Tastenkombination (Esc bricht ab, Rücktaste deaktiviert sie). Die Taste funktioniert nur, wenn das Spielfenster im Vordergrund ist. Andere Programme können sie weiterhin verwenden.",
     "Capture sound": "Aufnahmeton",
+    "Copy to the clipboard too": "Auch in die Zwischenablage kopieren",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Direkt in Discord oder anderswo einfügen. Die Datei wird trotzdem gespeichert.",
     "Folder": "Ordner",
     "Screenshot folder": "Screenshot-Ordner",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "Für jede VN wird darin ein eigener Ordner erstellt. Bereits aufgenommene Screenshots werden nicht verschoben.",

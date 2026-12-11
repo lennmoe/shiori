@@ -742,6 +742,8 @@
     "Press a key…": "Нажми клавишу…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "Нажми, затем нажми клавишу или сочетание (Esc отменяет, Backspace отключает). Работает только когда окно игры активно, так что другие программы сохраняют эту клавишу.",
     "Capture sound": "Звук скриншота",
+    "Copy to the clipboard too": "Также копировать в буфер обмена",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Можно сразу вставить в Discord или куда угодно. Файл сохраняется в любом случае.",
     "Folder": "Папка",
     "Screenshot folder": "Папка скриншотов",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "У каждой новеллы там своя папка. Уже сделанные скриншоты не перемещаются.",

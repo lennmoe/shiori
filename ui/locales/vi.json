@@ -742,6 +742,8 @@
     "Press a key…": "Nhấn một phím…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "Bấm vào đây rồi nhấn phím hoặc tổ hợp phím (Esc để hủy, Backspace để xóa). Phím chỉ hoạt động khi cửa sổ game đang ở phía trước, nên không ảnh hưởng tới các ứng dụng khác.",
     "Capture sound": "Âm thanh khi chụp",
+    "Copy to the clipboard too": "Sao chép cả vào bộ nhớ tạm",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Dán ngay vào Discord hay bất cứ đâu. Tệp vẫn được lưu như thường.",
     "Folder": "Thư mục",
     "Screenshot folder": "Thư mục ảnh chụp",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "Mỗi VN có thư mục riêng trong đó. Ảnh đã chụp sẽ không bị di chuyển.",

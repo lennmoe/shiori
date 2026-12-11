@@ -741,6 +741,8 @@
     "Press a key…": "請按下按鍵…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "點擊後按下按鍵或組合鍵（Esc 取消，Backspace 關閉）。只有遊戲視窗位於前景時才會生效，不影響其他程式。",
     "Capture sound": "截圖音效",
+    "Copy to the clipboard too": "同時複製到剪貼簿",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "可以即刻貼去 Discord 或者其他地方。無論開唔開，檔案都會儲存。",
     "Folder": "資料夾",
     "Screenshot folder": "截圖資料夾",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "每部作品都會在其中有自己的資料夾。已拍攝的截圖不會移動。",

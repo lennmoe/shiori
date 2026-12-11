@@ -736,6 +736,8 @@
     "Press a key…": "Bir tuşa basın…",
     "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works while the game's window is in front, so other programs keep the key.": "Tıklayın, ardından tuşa veya tuş birleşimine basın (Esc iptal eder, Backspace kısayolu kaldırır). Kısayol yalnızca oyun penceresi ön plandayken çalışır; diğer programlarda tuş normal işlevini korur.",
     "Capture sound": "Sesi kaydet",
+    "Copy to the clipboard too": "Panoya da kopyala",
+    "Paste it right away in Discord or anywhere else. The file is saved either way.": "Discord'a veya başka bir yere hemen yapıştırın. Dosya her durumda kaydedilir.",
     "Folder": "Klasör",
     "Screenshot folder": "Ekran görüntüsü klasörü",
     "Each VN gets its own folder in there. Screenshots already taken aren't moved.": "Her VN için burada ayrı bir klasör oluşturulur. Daha önce alınan ekran görüntüleri taşınmaz.",

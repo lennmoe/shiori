@@ -9,7 +9,9 @@ use serde_json::{json, Map, Value};
 use tauri::Manager;
 
 use crate::capture;
+use crate::clipboard;
 use crate::config::{Config, Titles};
+use crate::crash;
 use crate::mascot;
 use crate::shell;
 use crate::sound;
@@ -431,19 +433,27 @@ fn capture_and_save(
     let img = capture::capture_window(window)?;
     let area = capture::client_rect_on_screen(window);
 
-    let (folder, volume) = {
+    let (folder, volume, to_clipboard) = {
         let mut cfg = shared.config.lock().unwrap();
         let folder = folder_for(&mut cfg, &snap.key, true).ok_or("no screenshot folder")?;
         let volume = cfg
             .get("screenshot_volume")
             .and_then(Value::as_i64)
             .unwrap_or(30);
-        (folder, volume)
+        (folder, volume, cfg.bool("screenshot_clipboard"))
     };
 
     sound::play_shutter(&shared.data_dir.join("cache"), volume);
 
     let path = save(&img, &folder, &snap.game_name, &snap.section_label)?;
+    if to_clipboard {
+        let copied = fs::read(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|png| clipboard::copy_rgb(&img, &png));
+        if let Err(error) = copied {
+            crash::note(format!("screenshot not copied: {error}"));
+        }
+    }
     let _ = shared
         .app
         .asset_protocol_scope()
