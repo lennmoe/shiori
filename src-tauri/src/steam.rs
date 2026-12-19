@@ -19,7 +19,7 @@ fn steam_path() -> Option<PathBuf> {
         home.join(".local/share/Steam"),
         home.join(".steam/steam"),
         home.join(".steam/root"),
-        home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"), // flatpak
+        home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
     ]
     .into_iter()
     .find(|p| p.join("steamapps").is_dir())

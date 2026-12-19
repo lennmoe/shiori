@@ -125,7 +125,7 @@ export function platformHotkey(action, value, onChange) {
   const refresh = () =>
     call("portal_triggers")
       .then((map) => {
-        if (Object.keys(map).length === 0) return; // keep the normal button
+        if (Object.keys(map).length === 0) return;
         const button = el("button", { class: "btn secondary" }, map[action] || t("Not set"));
         button.onclick = () => call("open_shortcut_settings");
         box.replaceChildren(button);
@@ -141,7 +141,6 @@ export function platformHotkey(action, value, onChange) {
   return box;
 }
 
-// get user's configured key
 export async function actualHotkey(action, configured) {
   try {
     const map = await call("portal_triggers");

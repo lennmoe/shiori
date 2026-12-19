@@ -94,8 +94,8 @@ fn open_stream(name: &str, i: u32) -> std::io::Result<Stream> {
     if let Ok(run) = std::env::var("XDG_RUNTIME_DIR") {
         let run = PathBuf::from(run);
         dirs.push(run.clone());
-        dirs.push(run.join("app/com.discordapp.Discord")); // flatpak
-        dirs.push(run.join("snap.discord")); // snap
+        dirs.push(run.join("app/com.discordapp.Discord"));
+        dirs.push(run.join("snap.discord"));
     }
     dirs.push(PathBuf::from("/tmp"));
     let mut last = std::io::Error::new(std::io::ErrorKind::NotFound, "no Discord socket found");

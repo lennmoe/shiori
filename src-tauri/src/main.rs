@@ -216,7 +216,6 @@ fn import_old_data(data_dir: &std::path::Path) {
 }
 
 fn main() {
-    // keep this as a workaround
     #[cfg(target_os = "linux")]
     {
         if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
@@ -239,6 +238,8 @@ fn main() {
             if let Some(name) = action_arg(&args) {
                 #[cfg(not(windows))]
                 hotkey::run_action(app, &name);
+                #[cfg(windows)]
+                let _ = name;
                 return;
             }
             match play_arg(args) {
