@@ -55,7 +55,7 @@ pub fn shown_original_title(entry: &Entry, titles: Titles) -> Option<&str> {
     original_title(entry)
 }
 
-pub const STATUSES: [&str; 4] = ["playing", "finished", "stalled", "dropped"];
+pub const STATUSES: [&str; 5] = ["playing", "finished", "stalled", "dropped", "planned"];
 
 fn defaults() -> Map<String, Value> {
     let v = json!({
@@ -92,6 +92,11 @@ fn defaults() -> Map<String, Value> {
         "idle_when_unfocused": false,
         "idle_seconds": 60,
         "idle_presence": "idle",
+        "idle_hint": "",
+        "chars_enabled": false,
+        "goal_year_hours": 0,
+        "goal_month_hours": 0,
+        "goal_year_finished": 0,
         "update_min_interval": 5,
         "start_minimized": false,
         "theme": "system",
@@ -160,6 +165,7 @@ fn defaults() -> Map<String, Value> {
         "walkthrough_english": true,
         "walkthrough_opacity": 90,
         "walkthrough_hover_controls": false,
+        "library_show_activity": true,
         "sync_token": "",
         "sync_user": "",
         "sync_auto_save": false,
@@ -847,7 +853,7 @@ impl Config {
                 target.insert("path".into(), path.clone());
             }
         }
-        for field in ["playtime_seconds", "sessions", "before_seconds"] {
+        for field in ["playtime_seconds", "sessions", "before_seconds", "chars"] {
             target.insert(field.into(), json!(num(&target, field) + num(&source, field)));
         }
         target.insert(
@@ -855,7 +861,7 @@ impl Config {
             json!(num(&target, "last_played").max(num(&source, "last_played"))),
         );
 
-        for counter in ["daily", "hourly"] {
+        for counter in ["daily", "hourly", "chars_daily"] {
             for (slot, seconds) in source.get(counter).and_then(Value::as_object).into_iter().flatten() {
                 add_to_counter(&mut target, counter, slot.clone(), seconds.as_i64().unwrap_or(0));
             }
@@ -898,6 +904,21 @@ impl Config {
         self.save_game(key);
     }
 
+    pub fn add_chars(&mut self, key: &str, count: i64) -> (i64, i64) {
+        let day = today();
+        let entry = self.games.entry(key.to_string()).or_default();
+        let total = entry.get("chars").and_then(Value::as_i64).unwrap_or(0) + count;
+        entry.insert("chars".into(), json!(total));
+        add_to_counter(entry, "chars_daily", day.clone(), count);
+        let today_count = entry
+            .get("chars_daily")
+            .and_then(|daily| daily.get(day.as_str()))
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        self.save_game(key);
+        (total, today_count)
+    }
+
     pub fn start_session(&mut self, key: &str) {
         let entry = self.games.entry(key.to_string()).or_default();
         let sessions = entry.get("sessions").and_then(Value::as_i64).unwrap_or(0);
@@ -913,6 +934,71 @@ impl Config {
         let before = entry.get("before_seconds").and_then(Value::as_i64).unwrap_or(0);
         if before > seconds.max(0) {
             entry.insert("before_seconds".into(), json!(seconds.max(0)));
+        }
+        self.frac.remove(key);
+        self.save_game(key);
+    }
+
+    pub fn set_days(&mut self, key: &str, days: &[(String, i64)]) {
+        let Some(entry) = self.games.get_mut(key) else {
+            return;
+        };
+        let today = chrono::Local::now().date_naive();
+        let mut cut_by_year: BTreeMap<String, i64> = BTreeMap::new();
+        let mut change = 0i64;
+        if let Value::Object(daily) = entry.entry("daily").or_insert_with(|| Value::Object(Map::new())) {
+            for (day, seconds) in days {
+                let Ok(date) = chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d") else {
+                    continue;
+                };
+                if date > today {
+                    continue;
+                }
+                let day = date.format("%Y-%m-%d").to_string();
+                let old = daily.get(&day).and_then(Value::as_i64).unwrap_or(0);
+                let new = (*seconds).clamp(0, 24 * 3600);
+                if new == old {
+                    continue;
+                }
+                change += new - old;
+                if new < old {
+                    *cut_by_year.entry(date.format("%Y").to_string()).or_default() += old - new;
+                }
+                if new == 0 {
+                    daily.remove(&day);
+                } else {
+                    daily.insert(day, json!(new));
+                }
+            }
+        }
+        if change == 0 && cut_by_year.is_empty() {
+            return;
+        }
+        if let Some(Value::Object(hourly)) = entry.get_mut("hourly") {
+            for (year, removed) in &cut_by_year {
+                let prefix = format!("{year}-");
+                let total: i64 = hourly
+                    .iter()
+                    .filter(|(slot, _)| slot.starts_with(&prefix))
+                    .filter_map(|(_, s)| s.as_i64())
+                    .sum();
+                if total <= 0 {
+                    continue;
+                }
+                let keep = (total - removed).max(0) as f64 / total as f64;
+                for (slot, s) in hourly.iter_mut() {
+                    if let (true, Some(seconds)) = (slot.starts_with(&prefix), s.as_i64()) {
+                        *s = json!((seconds as f64 * keep).round() as i64);
+                    }
+                }
+            }
+        }
+        let total = entry.get("playtime_seconds").and_then(Value::as_i64).unwrap_or(0);
+        let total = (total + change).max(0);
+        entry.insert("playtime_seconds".into(), json!(total));
+        let before = entry.get("before_seconds").and_then(Value::as_i64).unwrap_or(0);
+        if before > total {
+            entry.insert("before_seconds".into(), json!(total));
         }
         self.frac.remove(key);
         self.save_game(key);
@@ -1256,6 +1342,36 @@ mod tests {
         let entry = cfg.game("vn");
         assert_eq!(entry["hourly"][this_hour()], 120);
         assert_eq!(entry["daily"][today()], 120);
+    }
+
+    #[test]
+    fn editing_days_moves_the_total_and_lowers_the_hours() {
+        let mut cfg = library("set-days");
+        add(
+            &mut cfg,
+            "vn",
+            json!({
+                "title": "AIR",
+                "playtime_seconds": 400000,
+                "before_seconds": 1000,
+                "daily": { "2026-12-01": 3600, "2026-12-02": 360000 },
+                "hourly": { "2026-10": 182000, "2026-22": 182000 },
+            }),
+        );
+        cfg.set_days(
+            "vn",
+            &[
+                ("2026-12-02".into(), 0),
+                ("2026-11-30".into(), 1800),
+                ("2999-01-01".into(), 100),
+                ("soon".into(), 100),
+            ],
+        );
+        let entry = cfg.game("vn");
+        assert_eq!(entry["daily"], json!({ "2026-12-01": 3600, "2026-11-30": 1800 }));
+        assert_eq!(entry["playtime_seconds"], 41800);
+        assert_eq!(entry["hourly"], json!({ "2026-10": 2000, "2026-22": 2000 }));
+        assert_eq!(entry["before_seconds"], 1000);
     }
     #[test]
     fn a_broken_settings_file_falls_back_to_the_last_good_one() {

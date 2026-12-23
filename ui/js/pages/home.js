@@ -27,13 +27,23 @@ function build(container) {
     call("update_settings", { changes });
   };
 
+  part("idle-hint-on").onclick = () =>
+    call("update_settings", { changes: { idle_when_unfocused: true, idle_hint: "done" } });
+  part("idle-hint-no").onclick = () => call("update_settings", { changes: { idle_hint: "done" } });
+
   subscribe("snapshot", renderSnapshot);
   subscribe("status", renderStatus);
   subscribe("settings", renderDetection);
+  subscribe("settings", renderIdleHint);
 
   renderSnapshot(store.snapshot);
   renderStatus(store.status);
   renderDetection();
+  renderIdleHint();
+}
+
+function renderIdleHint() {
+  part("idle-hint").hidden = store.settings.idle_hint !== "due" || !!store.settings.idle_when_unfocused;
 }
 
 function renderSnapshot(snap) {

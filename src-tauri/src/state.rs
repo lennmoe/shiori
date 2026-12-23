@@ -58,6 +58,7 @@ pub enum Cmd {
     Reload,
     Pause(bool),
     SetPlaytime(String, i64),
+    SetDays(String, Vec<(String, i64)>),
     Quit,
 }
 

@@ -28,6 +28,8 @@ const GONE_AFTER: u32 = 3;
 const LOCK_RECHECK: u32 = 5;
 
 const PLAYTIME_FLUSH: Duration = Duration::from_secs(60);
+const MAX_TICK: f64 = 300.0;
+const IDLE_HINT_AFTER: f64 = 300.0;
 
 struct Target {
     hwnd: isize,
@@ -302,6 +304,7 @@ pub struct Engine {
     unfocused_since: f64,
     idle_since: f64,
     idle: bool,
+    background_since: f64,
     announced: HashSet<String>,
 }
 
@@ -321,6 +324,7 @@ impl Engine {
             unfocused_since: 0.0,
             idle_since: 0.0,
             idle: false,
+            background_since: 0.0,
             announced: HashSet::new(),
         }
     }
@@ -332,6 +336,7 @@ impl Engine {
                 Ok(Cmd::Reload) => self.reload(),
                 Ok(Cmd::Pause(paused)) => self.set_paused(paused),
                 Ok(Cmd::SetPlaytime(key, seconds)) => self.set_playtime(&key, seconds),
+                Ok(Cmd::SetDays(key, days)) => self.set_days(&key, &days),
                 Err(RecvTimeoutError::Timeout) => {}
             }
 
@@ -380,6 +385,15 @@ impl Engine {
             .lock()
             .unwrap()
             .set_playtime(key, seconds);
+        self.watcher.poke();
+    }
+
+    fn set_days(&mut self, key: &str, days: &[(String, i64)]) {
+        if key == self.playtime_key {
+            self.flush_playtime();
+            self.tick_start = now_f();
+        }
+        self.shared.config.lock().unwrap().set_days(key, days);
         self.watcher.poke();
     }
 
@@ -790,12 +804,12 @@ impl Engine {
         };
 
         let show_section = cfg.bool("show_section") && snap.privacy != "partial";
-        let details = if !show_section {
-            String::new()
-        } else if snap.section_label.is_empty() {
+        let details = if show_section && !snap.section_label.is_empty() {
+            format!("{reading}・{}", snap.section_label)
+        } else if show_section || snap.idle {
             reading.into()
         } else {
-            format!("{reading}・{}", snap.section_label)
+            String::new()
         };
 
         let romanized = [&snap.game_name, &snap.raw_title]
@@ -862,6 +876,10 @@ impl Engine {
             now_f()
         };
         let elapsed = end - self.tick_start;
+        if elapsed > MAX_TICK {
+            self.tick_start = end;
+            return;
+        }
         if elapsed > 0.0 {
             self.tick_start = end;
             self.shared
@@ -894,19 +912,40 @@ impl Engine {
         self.idle = false;
     }
 
+    fn watch_idle_hint(&mut self, snap: &Snapshot, now: f64) {
+        if !snap.detected || self.paused || in_front(snap) {
+            self.background_since = 0.0;
+            return;
+        }
+        if self.background_since == 0.0 {
+            self.background_since = now;
+            return;
+        }
+        if now - self.background_since < IDLE_HINT_AFTER {
+            return;
+        }
+        self.background_since = 0.0;
+        let mut cfg = self.shared.config.lock().unwrap();
+        if cfg.update(Map::from_iter([("idle_hint".into(), json!("due"))])).is_ok() {
+            let settings = cfg.data().clone();
+            drop(cfg);
+            self.shared.emit("settings-changed", settings);
+        }
+    }
+
     fn check_idle(&mut self) {
-        let (enabled, idle_seconds) = {
+        let (enabled, idle_seconds, hint_pending) = {
             let cfg = self.shared.config.lock().unwrap();
-            (cfg.bool("idle_when_unfocused"), cfg.num("idle_seconds"))
+            (cfg.bool("idle_when_unfocused"), cfg.num("idle_seconds"), cfg.str("idle_hint").is_empty())
         };
         let snap = self.shared.snapshot();
         let now = now_f();
 
-        let focused = !(enabled && snap.detected) || {
-            let front = desktop::foreground_window();
-            front != 0
-                && (front == snap.hwnd || (snap.pid != 0 && desktop::window_pid(front) == snap.pid))
-        };
+        if !enabled && hint_pending {
+            self.watch_idle_hint(&snap, now);
+        }
+
+        let focused = !(enabled && snap.detected) || in_front(&snap);
 
         if focused {
             self.unfocused_since = 0.0;
@@ -935,6 +974,11 @@ impl Engine {
             });
         }
     }
+}
+
+fn in_front(snap: &Snapshot) -> bool {
+    let front = desktop::foreground_window();
+    front != 0 && (front == snap.hwnd || (snap.pid != 0 && desktop::window_pid(front) == snap.pid))
 }
 
 fn release_cover_discord_image(value: &str, nsfw: bool, nsfw_ok: bool, asset: &str) -> String {
@@ -982,7 +1026,7 @@ fn learned_fields(
             learned.insert("original_title".into(), json!(""));
         }
     }
-    if !entry.contains_key("status") {
+    if !entry.contains_key("status") || text(entry, "status") == "planned" {
         learned.insert("status".into(), json!("playing"));
     }
     if cover.source != "none"

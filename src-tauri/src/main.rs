@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![recursion_limit = "512"]
 
+mod chars;
 mod config;
 mod discord;
 mod engine;
@@ -302,6 +303,7 @@ fn main() {
             commands::library::update_game,
             commands::library::set_game_dates,
             commands::library::set_playtime,
+            commands::library::set_play_days,
             commands::library::remove_game,
             commands::library::add_vn,
             commands::library::confirm_match,

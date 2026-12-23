@@ -518,3 +518,64 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.goal-rows {
+  display: grid;
+  gap: 10px;
+}
+
+.goal-row {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) 110px 110px;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.goal-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+
+.goal-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.goal-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-pace {
+  font-size: 12px;
+  text-align: right;
+}
+
+.goal-pace.ahead {
+  color: var(--green);
+}
+
+.goal-pace.behind {
+  color: var(--yellow);
+}
+
+.goal-edit {
+  display: grid;
+  gap: 10px;
+}
+
+.goal-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.goal-field input {
+  width: 110px;
+}

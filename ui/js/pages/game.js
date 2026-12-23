@@ -30,7 +30,7 @@ import {
 } from "../components/walkthrough.js";
 import { LAUNCHERS, createShortcut, locateGame, locateTool, playGame } from "../components/play.js";
 import { chooseFolder, collectionList, newCollection } from "../components/collections.js";
-import { t } from "../i18n.js";
+import { language, t } from "../i18n.js";
 
 const TEMPLATE = await template("game");
 
@@ -55,6 +55,7 @@ let root;
 let key = "";
 let game = null;
 let range = "days";
+let tab = "overview";
 let guide = null;
 let guideFor = "";
 let lastScroll = null;
@@ -75,6 +76,9 @@ function build(container) {
   part("vote").onchange = saveVote;
 
   part("edit-total").onclick = editTotal;
+  for (const button of part("tabs").querySelectorAll("button")) {
+    button.onclick = () => showTab(button.dataset.v);
+  }
 
   subscribe("library", (change) => isShown() && (!change?.key || change.key === key) && load());
   subscribe("screenshots", (change) => isShown() && change?.key === key && load());
@@ -93,6 +97,15 @@ function build(container) {
     await call("update_settings", { changes });
     renderGuide();
   };
+  listen("chars-changed", (event) => {
+    const change = event.payload;
+    if (!isShown() || !game || change?.key !== key) {
+      return;
+    }
+    game.entry.chars = change.total;
+    game.entry.chars_daily = { ...(game.entry.chars_daily || {}), [isoDay(new Date())]: change.today };
+    renderChars(game.entry);
+  });
   listen("walkthrough-changed", (event) => {
     if (isShown() && event.payload?.key === key) {
       loadGuide(false, true);
@@ -107,6 +120,7 @@ function isShown() {
 async function showPage(params) {
   if (params.key !== key) {
     range = "days";
+    tab = "overview";
   }
   key = params.key;
   await load();
@@ -134,11 +148,14 @@ async function load() {
   renderCollections(entry);
   renderShotsFolder(entry);
   renderStats(entry);
+  renderChars(entry);
+  renderRecent(entry);
   renderProgress(entry);
   renderChart();
   renderShots();
   const guideOn = store.settings.walkthrough_enabled !== false;
-  part("guide-card").hidden = !guideOn;
+  part("guide-tab").hidden = !guideOn;
+  showTab(tab === "guide" && !guideOn ? "overview" : tab);
   if (guideOn && guideFor !== key) {
     loadGuide(false);
   }
@@ -241,9 +258,23 @@ async function confirmMatch() {
   toast("VNDB entry confirmed");
 }
 
+function showTab(name) {
+  tab = name;
+  for (const button of part("tabs").querySelectorAll("button")) {
+    button.classList.toggle("on", button.dataset.v === name);
+  }
+  for (const panel of root.querySelectorAll("[data-panel]")) {
+    panel.hidden = panel.dataset.panel !== name;
+  }
+}
+
+function choose(select, value, onPick) {
+  select.value = value;
+  select.onchange = () => onPick(select.value);
+}
+
 function renderStatus(entry) {
-  segmented(part("status"), entry.status || "", async (value) => {
-    const status = value === entry.status ? "" : value;
+  choose(part("status"), entry.status || "", async (status) => {
     await call("update_game", { key, fields: { status } });
   });
 }
@@ -285,11 +316,11 @@ function renderDates(entry) {
 
 function renderPrivacy(value) {
   part("privacy-help").textContent = t(PRIVACY_HELP[value] || "");
-  segmented(part("privacy"), value, async (picked) => {
+  choose(part("privacy"), value, async (picked) => {
     await call("update_game", { key, fields: { privacy: picked } });
-    entry.privacy = picked;
+    game.entry.privacy = picked;
     renderPrivacy(picked);
-    renderSite(entry);
+    renderSite(game.entry);
   });
 }
 
@@ -303,7 +334,7 @@ function siteOf(entry) {
 function renderSite(entry) {
   const value = siteOf(entry);
   part("site-help").textContent = t(SITE_HELP[value]);
-  segmented(part("site"), value, async (picked) => {
+  choose(part("site"), value, async (picked) => {
     await call("update_game", { key, fields: { site: picked } });
     entry.site = picked;
     renderSite(entry);
@@ -379,8 +410,9 @@ async function saveVote() {
 function renderLauncher(entry) {
   const launcher = entry.launcher in LAUNCHERS ? entry.launcher : "";
 
-  segmented(part("launcher"), launcher, async (value) => {
+  choose(part("launcher"), launcher, async (value) => {
     if (value && !toolIsSet(value) && !(await locateTool(value))) {
+      part("launcher").value = launcher;
       return;
     }
     await call("update_game", { key, fields: { launcher: value } });
@@ -428,9 +460,71 @@ function renderStats(entry) {
         ]
       : []),
   );
-  part("week").textContent = formatPlaytime(week);
+  part("week").textContent = week ? t("{time} this week", { time: shortDuration(week) }) : "";
   part("sessions").textContent = entry.sessions || "—";
-  part("last").textContent = lastPlayed(entry.last_played) || "—";
+  const last = lastPlayed(entry.last_played);
+  part("last").textContent = last ? t("Last read {when}", { when: last }) : "";
+  part("today").textContent = formatPlaytime(daySeconds(today));
+  const streak = streakOf(today);
+  part("streak").textContent = streak > 1 ? t("{days} days in a row", { days: streak }) : "";
+}
+
+function readingSpeed(entry) {
+  let chars = 0;
+  let seconds = 0;
+  for (const [day, count] of Object.entries(entry.chars_daily || {})) {
+    const time = (entry.daily || {})[day] || 0;
+    if (count > 0 && time > 0) {
+      chars += count;
+      seconds += time;
+    }
+  }
+  return seconds >= 600 ? Math.round((chars / seconds) * 3600) : 0;
+}
+
+function renderChars(entry) {
+  const total = entry.chars || 0;
+  const on = !!store.settings.chars_enabled;
+  const numbers = new Intl.NumberFormat(language);
+  part("chars-stat").hidden = !total && !on;
+  part("chars").textContent = numbers.format(total);
+  const today = (entry.chars_daily || {})[isoDay(new Date())] || 0;
+  part("chars-today").textContent = t("{count} today", { count: numbers.format(today) });
+  const speed = readingSpeed(entry);
+  part("speed-stat").hidden = !speed;
+  part("speed").textContent = numbers.format(speed);
+}
+
+function streakOf(today) {
+  let day = daySeconds(today) > 0 ? today : addDays(today, -1);
+  let streak = 0;
+  while (daySeconds(day) > 0) {
+    streak += 1;
+    day = addDays(day, -1);
+  }
+  return streak;
+}
+
+function renderRecent(entry) {
+  const today = midnight(new Date());
+  const days = Object.entries(entry.daily || {})
+    .filter(([, seconds]) => seconds > 0)
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    .slice(0, 7);
+  const biggest = Math.max(1, ...days.map(([, seconds]) => seconds));
+  part("recent").replaceChildren(
+    ...(days.length
+      ? days.map(([day, seconds]) =>
+          el(
+            "div",
+            { class: "recent-day" },
+            el("b", {}, weekdayDate(parseDay(day), today)),
+            el("span", { class: "day-bar" }, el("i", { style: { width: `${(seconds / biggest) * 100}%` } })),
+            el("span", { class: "muted" }, formatPlaytime(seconds)),
+          ),
+        )
+      : [el("div", { class: "muted small-text" }, "Your reading days show up here.")]),
+  );
 }
 
 async function removeBeforeTime() {
@@ -499,11 +593,12 @@ async function renderProgress(entry) {
   if (percent === null) {
     return;
   }
-  part("progress-bar").style.width = `${Math.min(percent, 100)}%`;
-  part("progress-text").textContent =
-    percent < 100
-      ? t("{percent}% · average {length}", { percent, length: lengthText(minutes) })
-      : t("Past the average ({length})", { length: lengthText(minutes) });
+  part("progress-ring").style.setProperty("--p", Math.min(percent, 100));
+  part("progress-percent").textContent = `${percent}%`;
+  const left = minutes * 60 - (entry.playtime_seconds || 0);
+  part("progress-left").textContent =
+    left > 0 ? t("About {time} left", { time: shortDuration(left) }) : t("Past the average");
+  part("progress-text").textContent = t("Compared with ~{length} on VNDB", { length: lengthText(minutes).replace("~", "") });
 }
 
 function dailyPoints(today) {
@@ -555,36 +650,129 @@ function renderChart() {
     : t("History fills in as you read — time read before it was tracked only counts in the total.");
 }
 
+function timeInputs(seconds) {
+  const hours = el("input", { type: "number", min: 0, value: Math.floor(seconds / 3600) });
+  const minutes = el("input", { type: "number", min: 0, max: 59, value: Math.floor((seconds % 3600) / 60) });
+  const read = () => {
+    const h = Number(hours.value || 0);
+    const m = Number(minutes.value || 0);
+    return Number.isInteger(h) && Number.isInteger(m) && h >= 0 && m >= 0 ? h * 3600 + m * 60 : null;
+  };
+  const write = (value) => {
+    hours.value = Math.floor(value / 3600);
+    minutes.value = Math.floor((value % 3600) / 60);
+  };
+  return { hours, minutes, read, write };
+}
+
+function dayRow(day, before, biggest, onChange) {
+  const time = timeInputs(before);
+  const fill = el("i");
+  const row = { day, before, after: before };
+  const paint = () => {
+    fill.style.width = `${Math.min(100, (row.after / biggest) * 100)}%`;
+    row.node.classList.toggle("cut", row.after === 0);
+  };
+  const refresh = () => {
+    const typed = time.read();
+    const same = typed === null || Math.floor(typed / 60) === Math.floor(before / 60);
+    row.after = same ? before : Math.min(typed, 24 * 3600);
+    paint();
+    onChange();
+  };
+  row.set = (seconds) => {
+    time.write(seconds);
+    refresh();
+  };
+  const remove = el("button", { class: "btn secondary small", title: "Remove this day" }, "✕");
+  remove.onclick = () => row.set(0);
+  time.hours.oninput = refresh;
+  time.minutes.oninput = refresh;
+  row.node = el(
+    "div",
+    { class: "day-row" },
+    el("span", { class: "day-date" }, weekdayDate(parseDay(day), new Date())),
+    el("span", { class: "day-bar" }, fill),
+    el("div", { class: "row day-time" }, time.hours, "h", time.minutes, "min"),
+    remove,
+  );
+  paint();
+  return row;
+}
+
+function dayEditor(onChange) {
+  const days = Object.entries(game.entry.daily || {})
+    .filter(([, seconds]) => seconds > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const biggest = Math.max(days[0]?.[1] || 0, 3600);
+  const rows = days.map(([day, seconds]) => dayRow(day, seconds, biggest, onChange));
+  const list = el("div", { class: "day-list" }, rows.map((row) => row.node));
+
+  const today = isoDay(new Date());
+  const date = el("input", { type: "date", max: today, value: today });
+  const time = timeInputs(0);
+  const add = el("button", { class: "btn secondary small" }, "Add");
+  add.onclick = () => {
+    const seconds = time.read();
+    if (!date.value || date.value > today || !seconds) {
+      toast("Pick a day and the time you read.", { error: true });
+      return;
+    }
+    let row = rows.find((known) => known.day === date.value);
+    if (!row) {
+      row = dayRow(date.value, 0, biggest, onChange);
+      rows.unshift(row);
+      list.prepend(row.node);
+    }
+    row.set(row.after + seconds);
+    row.node.scrollIntoView({ block: "nearest" });
+    time.write(0);
+  };
+
+  const node = el(
+    "div",
+    { class: "day-edit" },
+    el("h4", {}, "By day"),
+    el(
+      "p",
+      { class: "muted small-text" },
+      "Biggest days first. Lower a day if time was counted while you weren't reading, like when the PC was asleep.",
+    ),
+    el("div", { class: "day-add" }, date, el("div", { class: "row day-time" }, time.hours, "h", time.minutes, "min"), add),
+    list,
+  );
+  return { node, rows };
+}
+
 async function editTotal() {
   const seconds = game.entry.playtime_seconds || 0;
-  const hours = el("input", { type: "number", min: 0, value: Math.floor(seconds / 3600) });
-  const minutes = el("input", {
-    type: "number",
-    min: 0,
-    max: 59,
-    value: Math.floor((seconds % 3600) / 60),
+  const total = timeInputs(seconds);
+  let totalTouched = false;
+  total.hours.oninput = total.minutes.oninput = () => (totalTouched = true);
+  const change = () => editor.rows.reduce((sum, row) => sum + row.after - row.before, 0);
+  const editor = dayEditor(() => {
+    if (!totalTouched) {
+      total.write(Math.max(0, seconds + change()));
+    }
   });
 
   const answer = await openDialog({
     title: "Total read",
+    width: 620,
     body: el(
       "div",
       { style: { display: "grid", gap: "12px" } },
-      el("div", { class: "row" }, hours, "h", minutes, "min"),
-      el(
-        "p",
-        { class: "muted small-text" },
-        "Time read before the app tracked it, or a correction. The day-by-day history " +
-          "(this week, the chart) stays as it is.",
-      ),
+      el("div", { class: "row" }, total.hours, "h", total.minutes, "min"),
+      el("p", { class: "muted small-text" }, "Time read before the app tracked it, or a correction."),
+      editor.node,
     ),
     actions: [
       { label: "Cancel", kind: "secondary", value: null },
       { label: "Save", value: "save" },
     ],
     onOpen: (finish) => {
-      hours.select();
-      for (const input of [hours, minutes]) {
+      total.hours.select();
+      for (const input of [total.hours, total.minutes]) {
         input.onkeydown = (event) => {
           if (event.key === "Enter") {
             finish("save");
@@ -597,13 +785,18 @@ async function editTotal() {
     return;
   }
 
-  const h = Number(hours.value || 0);
-  const m = Number(minutes.value || 0);
-  if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0) {
+  const wanted = total.read();
+  if (wanted === null) {
     toast("Enter whole numbers of hours and minutes.", { error: true });
     return;
   }
-  await call("set_playtime", { key, seconds: h * 3600 + m * 60 });
+  const changed = editor.rows.filter((row) => row.after !== row.before);
+  if (changed.length) {
+    await call("set_play_days", { key, days: Object.fromEntries(changed.map((row) => [row.day, row.after])) });
+  }
+  if (wanted !== Math.max(0, seconds + change())) {
+    await call("set_playtime", { key, seconds: wanted });
+  }
   setTimeout(load, 400);
 }
 
@@ -677,6 +870,11 @@ async function renderShots() {
     : t("Pick a screenshot key in Settings to capture the game's window.");
 
   strip.replaceChildren();
+  const waiting = [];
+  const next = () => {
+    const job = waiting.shift();
+    job?.().finally(next);
+  };
   for (const path of game.shots) {
     const clip = /\.mp4$/i.test(path);
     const img = clip
@@ -691,10 +889,15 @@ async function renderShots() {
       ),
     );
     if (!clip) {
-      invoke("thumbnail", { path, width: 320, height: 180 }).then(
-        (thumb) => (img.src = fileUrl(thumb)),
+      waiting.push(() =>
+        invoke("thumbnail", { path, width: 420, height: 236 })
+          .then((thumb) => (img.src = fileUrl(thumb)))
+          .catch(() => {}),
       );
     }
+  }
+  for (let worker = 0; worker < 4; worker++) {
+    next();
   }
 }
 

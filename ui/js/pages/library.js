@@ -10,7 +10,7 @@ import {
   plural,
 } from "../format.js";
 import { register, show } from "../router.js";
-import { store, subscribe } from "../store.js";
+import { store, subscribe, update } from "../store.js";
 import { call, confirmButton, nameMatches, openDialog, segmented, setCover, toast } from "../ui.js";
 import { playGame } from "../components/play.js";
 import { drawHeatmap } from "../components/heatmap.js";
@@ -33,6 +33,7 @@ const SHELVES = [
   ["finished", "Finished"],
   ["stalled", "Stalled"],
   ["dropped", "Dropped"],
+  ["planned", "Plan to read"],
   ["", "No status"],
 ];
 
@@ -60,6 +61,13 @@ function build(container) {
   part("status").onchange = render;
   part("wishlist").onclick = () => show("vndb-lists");
   part("add-vn").onclick = addVn;
+  part("goals-edit").onclick = editGoals;
+  part("goals-add").onclick = editGoals;
+  part("activity-hide").onclick = () => {
+    update("settings", { ...store.settings, library_show_activity: false });
+    call("update_settings", { changes: { library_show_activity: false } });
+    toast("Hidden. You can show it again in Settings → Library.");
+  };
   part("reverse").onclick = () => {
     store.settings.library_sort_reverse = !store.settings.library_sort_reverse;
     render();
@@ -97,6 +105,107 @@ async function load() {
   games = await call("get_library");
   render();
   renderActivity();
+  renderGoals();
+}
+
+const GOALS = [
+  { key: "goal_year_hours", label: "Hours this year", unit: "hours" },
+  { key: "goal_month_hours", label: "Hours this month", unit: "hours" },
+  { key: "goal_year_finished", label: "VNs finished this year", unit: "vns" },
+];
+
+function goalProgress(goal, now) {
+  const year = String(now.getFullYear());
+  const month = `${year}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  if (goal.unit === "vns") {
+    return games.filter(
+      (game) => game.status === "finished" && game.finished_at > 0 && new Date(game.finished_at * 1000).getFullYear() === now.getFullYear(),
+    ).length;
+  }
+  const prefix = goal.key === "goal_year_hours" ? `${year}-` : `${month}-`;
+  let seconds = 0;
+  for (const game of games) {
+    for (const [day, time] of Object.entries(game.daily || {})) {
+      if (day.startsWith(prefix)) {
+        seconds += time;
+      }
+    }
+  }
+  return seconds / 3600;
+}
+
+function periodDone(goal, now) {
+  if (goal.key === "goal_month_hours") {
+    const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return (now.getDate() - 1 + now.getHours() / 24) / days;
+  }
+  const start = new Date(now.getFullYear(), 0, 1);
+  const end = new Date(now.getFullYear() + 1, 0, 1);
+  return (now - start) / (end - start);
+}
+
+function goalRow(goal, target, now) {
+  const done = goalProgress(goal, now);
+  const expected = target * periodDone(goal, now);
+  const shown = String(Math.floor(done));
+  const unit = goal.unit === "vns" ? "" : " h";
+  let pace;
+  if (done >= target) {
+    pace = el("span", { class: "goal-pace ahead" }, t("Done!"));
+  } else if (done >= expected) {
+    pace = el("span", { class: "goal-pace ahead" }, t("On track"));
+  } else {
+    const behind = Math.ceil(expected - done);
+    pace = el(
+      "span",
+      { class: "goal-pace behind" },
+      goal.unit === "vns" ? t("{count} behind", { count: behind }) : t("{count} h behind", { count: behind }),
+    );
+  }
+  return el(
+    "div",
+    { class: "goal-row" },
+    el("span", { class: "goal-name" }, goal.label),
+    el("span", { class: "goal-bar" }, el("i", { style: { width: `${Math.min(100, (done / target) * 100)}%` } })),
+    el("span", { class: "goal-value" }, `${shown} / ${target}${unit}`),
+    pace,
+  );
+}
+
+function renderGoals() {
+  const now = new Date();
+  const set = GOALS.filter((goal) => Number(store.settings[goal.key]) > 0);
+  part("goals").hidden = !set.length;
+  part("goals-add").hidden = !!set.length;
+  part("goal-rows").replaceChildren(...set.map((goal) => goalRow(goal, Number(store.settings[goal.key]), now)));
+}
+
+async function editGoals() {
+  const inputs = GOALS.map((goal) =>
+    el("input", { type: "number", min: 0, max: 100000, value: Number(store.settings[goal.key]) || 0 }),
+  );
+  const answer = await openDialog({
+    title: "Reading goals",
+    body: el(
+      "div",
+      { class: "goal-edit" },
+      ...GOALS.map((goal, i) => el("label", { class: "goal-field" }, el("span", {}, goal.label), inputs[i])),
+      el("p", { class: "muted small-text" }, "Leave a goal at 0 to hide it."),
+    ),
+    actions: [
+      { label: "Cancel", kind: "secondary", value: null },
+      { label: "Save", value: "save" },
+    ],
+  });
+  if (!answer) {
+    return;
+  }
+  const changes = Object.fromEntries(
+    GOALS.map((goal, i) => [goal.key, Math.max(0, Math.floor(Number(inputs[i].value) || 0))]),
+  );
+  update("settings", { ...store.settings, ...changes });
+  await call("update_settings", { changes });
+  renderGoals();
 }
 
 function showLibrary() {
@@ -163,8 +272,9 @@ function renderActivity() {
   const yearAgo = isoDay(addDays(new Date(), -365));
   const lastYear = Object.keys(days).filter((day) => day > yearAgo).length;
 
-  part("activity").hidden = !lastYear;
-  if (!lastYear) {
+  const shown = lastYear && store.settings.library_show_activity !== false;
+  part("activity").hidden = !shown;
+  if (!shown) {
     return;
   }
 
@@ -235,10 +345,12 @@ function renderCollections(active, kept, archived) {
   );
   archive.onclick = openArchive;
   part("collections").replaceChildren(
-    chip("", t("All games"), kept.length),
-    ...list.map((c) => chip(c.id, c.name, kept.filter(inCollection(c)).length)),
-    add,
-    (archived.length || archiveOpen) && archive,
+    ...[
+      chip("", t("All games"), kept.length),
+      ...list.map((c) => chip(c.id, c.name, kept.filter(inCollection(c)).length)),
+      add,
+      (archived.length || archiveOpen) && archive,
+    ].filter(Boolean),
   );
   renderCollectionInfo(archiveOpen ? null : active, list);
 }

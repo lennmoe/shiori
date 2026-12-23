@@ -37,6 +37,8 @@
       <option value="finished">Finished</option>
       <option value="stalled">Stalled</option>
       <option value="dropped">Dropped</option>
+
+      <option value="planned">Plan to read</option>
     </select>
   </div>
 </div>
@@ -46,10 +48,22 @@
 
 <div class="muted" data-id="summary"></div>
 
+<div class="card" data-id="goals" hidden>
+  <div class="card-title">
+    <b>Goals</b>
+    <button class="link small-text" data-id="goals-edit">Edit</button>
+  </div>
+  <div class="goal-rows" data-id="goal-rows"></div>
+</div>
+
 <div class="card" data-id="activity" hidden>
   <div class="card-title">
     <b>Reading days</b>
-    <span class="muted small-text" data-id="streaks"></span>
+    <div class="row">
+      <span class="muted small-text" data-id="streaks"></span>
+      <button class="link small-text" data-id="goals-add" hidden>Set reading goals</button>
+      <button class="link small-text" data-id="activity-hide" title="You can show it again in Settings → Library">Hide</button>
+    </div>
   </div>
   <div data-id="heatmap"></div>
 </div>

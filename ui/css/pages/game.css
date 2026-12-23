@@ -1,34 +1,275 @@
-.game-grid {
+.game-page {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: 14px;
-}
-
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.game-grid > .col > .card {
-  flex: 1 0 auto;
-}
-
-.game-grid > .col > .card.snug {
-  flex: 0 0 auto;
-}
-
-.game-head {
-  display: flex;
+  grid-template-columns: 290px minmax(0, 1fr);
   gap: 18px;
+  align-items: start;
 }
 
-.game-head .details {
+.game-side {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+
+.game-side > .card {
+  margin: 0;
+}
+
+.cover.game-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4.2;
+  border-radius: 12px;
+}
+
+.game-title h2 {
+  margin: 0 0 4px;
+  font-size: 21px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.game-ids {
+  flex-wrap: wrap;
+}
+
+.btn.game-play {
+  width: 100%;
+  padding: 11px;
+  font-size: 15px;
+}
+
+.game-tools {
   gap: 8px;
+}
+
+.game-tools .btn {
+  flex: 1;
+}
+
+.side-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+}
+
+.side-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.side-row[hidden] {
+  display: none;
+}
+
+.side-row > span {
+  color: var(--muted);
+}
+
+.side-row select,
+.side-row input[type="date"] {
+  width: 150px;
+}
+
+.side-card .hint-text:empty,
+.side-state:empty {
+  display: none;
+}
+
+.side-card .hint-text {
+  margin: 0 0 4px;
+}
+
+.game-danger {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 0 2px;
+}
+
+.game-danger .link {
+  font-size: 12px;
+}
+
+.game-danger .link.danger {
+  color: var(--red);
+}
+
+.game-main {
   min-width: 0;
-  padding-top: 4px;
+}
+
+.game-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.game-tabs button {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.game-tabs button:hover {
+  color: var(--text);
+}
+
+.game-tabs button.on {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.game-tabs button[hidden] {
+  display: none;
+}
+
+.game-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.game-panel[hidden] {
+  display: none;
+}
+
+.game-panel > .card,
+.game-panel .overview-row > .card {
+  margin: 0;
+}
+
+.big-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.stat.big {
+  padding: 14px 16px;
+}
+
+.stat.big[hidden] {
+  display: none;
+}
+
+.stat.big b {
+  display: block;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.stat-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stat-sub:empty {
+  display: none;
+}
+
+.overview-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 14px;
+}
+
+.overview-row:has(> [data-id="progress"][hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.progress-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.progress-card[hidden] {
+  display: none;
+}
+
+.ring {
+  --p: 0;
+  display: grid;
+  place-items: center;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface-hover) 0);
+}
+
+.ring::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.ring b {
+  grid-area: 1 / 1;
+  z-index: 1;
+  font-size: 22px;
+}
+
+.recent-days {
+  display: grid;
+  gap: 2px;
+}
+
+.recent-day {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 80px;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.recent-day:first-child {
+  border-top: 0;
+}
+
+.recent-day > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1040px) {
+  .game-page {
+    grid-template-columns: 1fr;
+  }
+
+  .game-side {
+    position: static;
+  }
+
+  .cover.game-cover {
+    width: 180px;
+  }
+
+  .big-stats,
+  .overview-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .path {
@@ -51,18 +292,16 @@
   cursor: default;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-}
-
 .stat {
   position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 12px 14px;
+}
+
+html.has-bg .stat {
+  background: color-mix(in srgb, var(--surface) var(--app-panels, 80%), transparent);
 }
 
 .stat-edit {
@@ -95,7 +334,7 @@
   color: var(--text);
 }
 
-.stat span {
+.stat > span {
   display: block;
   color: var(--subtle);
   font-size: 11.5px;
@@ -133,11 +372,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.game-footer {
-  display: flex;
-  gap: 8px;
 }
 
 .chart {
@@ -275,7 +509,7 @@
   stroke-width: 1;
 }
 
-.stat:has(.stat-edit) > span {
+.stat:has(.stat-edit) > span:first-child {
   padding-right: 22px;
 }
 
@@ -323,4 +557,75 @@
 .game-dates input[type="date"] {
   padding: 5px 9px;
   color: var(--text);
+}
+
+.day-edit h4 {
+  margin: 4px 0 2px;
+}
+
+.day-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.day-add input[type="date"] {
+  width: 150px;
+}
+
+.day-list {
+  display: grid;
+  gap: 4px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding-right: 4px;
+}
+
+.day-row {
+  display: grid;
+  grid-template-columns: 150px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.day-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.day-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.day-time input {
+  width: 64px;
+}
+
+.day-row.cut .day-date {
+  color: var(--subtle);
+  text-decoration: line-through;
+}
+
+.game-panel .shot-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  overflow: visible;
+}
+
+.game-panel .shot-strip button {
+  width: auto;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.game-panel .shot-strip button:hover {
+  outline: 2px solid var(--accent);
 }

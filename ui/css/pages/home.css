@@ -169,3 +169,7 @@
 .window-pick .muted {
   font-size: 12px;
 }
+
+.idle-hint span {
+  flex: 1;
+}

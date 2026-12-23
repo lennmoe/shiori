@@ -4,11 +4,50 @@ use image::RgbImage;
 use windows::core::w;
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
+    OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 
 const CF_DIB: u32 = 8;
+const CF_UNICODETEXT: u32 = 13;
+const LONGEST_TEXT: usize = 4096;
+
+pub fn new_text(seen: &mut u32) -> Option<String> {
+    let number = unsafe { GetClipboardSequenceNumber() };
+    if number == *seen {
+        return None;
+    }
+    if unsafe { IsClipboardFormatAvailable(CF_UNICODETEXT) }.is_err() {
+        *seen = number;
+        return None;
+    }
+    if unsafe { OpenClipboard(None) }.is_err() {
+        return None;
+    }
+    *seen = number;
+    let text = unsafe { read_text() };
+    unsafe {
+        let _ = CloseClipboard();
+    }
+    text
+}
+
+unsafe fn read_text() -> Option<String> {
+    let handle = GetClipboardData(CF_UNICODETEXT).ok()?;
+    let global = HGLOBAL(handle.0);
+    let ptr = GlobalLock(global) as *const u16;
+    if ptr.is_null() {
+        return None;
+    }
+    let mut len = 0;
+    while len < LONGEST_TEXT && *ptr.add(len) != 0 {
+        len += 1;
+    }
+    let text = String::from_utf16_lossy(std::slice::from_raw_parts(ptr, len));
+    let _ = GlobalUnlock(global);
+    Some(text)
+}
 
 pub fn copy_png(png: &[u8]) -> Result<(), String> {
     let img = image::load_from_memory(png)

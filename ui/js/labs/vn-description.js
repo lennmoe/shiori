@@ -189,6 +189,7 @@ document.addEventListener("game-loaded", (event) => {
   );
   for (const button of tabs.children) {
     button.onclick = () => {
+      card.style.minHeight = `${Math.max(card.offsetHeight, parseFloat(card.style.minHeight) || 0)}px`;
       for (const other of tabs.children) {
         other.classList.toggle("on", other === button);
       }
@@ -210,7 +211,7 @@ document.addEventListener("game-loaded", (event) => {
     aboutBox,
     people,
   );
-  page.querySelector(".game-grid")?.after(card);
+  page.querySelector('[data-id="about-slot"]')?.replaceChildren(card);
 
   const job = ++loading;
   invoke("vn_description", { vnId })

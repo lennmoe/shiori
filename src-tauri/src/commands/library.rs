@@ -314,7 +314,7 @@ pub fn get_game(shared: SharedState, key: String) -> Value {
         "name": screenshots::display_name(&key, &entry, cfg.titles()),
         "entry": entry,
         "cover": cover_of(&cfg, &entry),
-        "shots": shots.iter().take(5).map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
+        "shots": shots.iter().take(60).map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>(),
         "shot_count": shots.len(),
         "shots_folder": folder.as_ref().map(|p| p.to_string_lossy().to_string()),
         "tool": tool.map(|p| p.to_string_lossy().to_string()),
@@ -445,6 +445,16 @@ pub fn set_game_dates(
 #[tauri::command(async)]
 pub fn set_playtime(shared: SharedState, key: String, seconds: i64) {
     shared.send(Cmd::SetPlaytime(key.clone(), seconds));
+    shared.emit("library-changed", json!({ "key": key }));
+}
+
+#[tauri::command]
+pub fn set_play_days(shared: SharedState, key: String, days: Map<String, Value>) {
+    let days = days
+        .into_iter()
+        .filter_map(|(day, seconds)| Some((day, seconds.as_i64()?)))
+        .collect();
+    shared.send(Cmd::SetDays(key.clone(), days));
     shared.emit("library-changed", json!({ "key": key }));
 }
 

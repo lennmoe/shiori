@@ -53,14 +53,6 @@
 }
 
 @media (max-width: 1040px) {
-  .game-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .gallery {
     grid-template-columns: 1fr;
   }
