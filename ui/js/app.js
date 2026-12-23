@@ -165,6 +165,11 @@ subscribe("status", renderDiscordPill);
 
 subscribe("notice", (notice) => toast(notice.title, { error: !notice.ok }));
 
+function openPage(target) {
+  const [page, tab] = String(target).split("/");
+  show(page, tab ? { tab } : {});
+}
+
 async function showWhatsNewOnce() {
   const last = store.settings.last_seen_version;
   if (last === store.version) {
@@ -204,7 +209,7 @@ async function start() {
   await listen("settings-changed", (event) => update("settings", event.payload));
   await listen("library-changed", (event) => update("library", event.payload));
   await listen("screenshots-changed", (event) => update("screenshots", event.payload));
-  await listen("navigate", (event) => show(event.payload));
+  await listen("navigate", (event) => openPage(event.payload));
   await listen("toast", (event) => update("notice", event.payload));
   await listen("clip-state", (event) => renderClip(event.payload));
   await listen("site-unread", (event) => renderUnread(event.payload));
@@ -213,7 +218,7 @@ async function start() {
 
   const showedNotes = await showWhatsNewOnce();
   if (!showedNotes) {
-    show(state.pending_page || "home");
+    openPage(state.pending_page || "home");
   }
   const firstRun = store.settings.welcome_done === false;
   if (firstRun) {

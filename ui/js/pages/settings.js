@@ -2,7 +2,7 @@ import { $, el, html, template } from "../dom.js";
 import { invoke, listen as onEvent, pickFile, pickFolder, pickSaveFile } from "../tauri.js";
 import { register, show } from "../router.js";
 import { store, subscribe, update } from "../store.js";
-import { ask, call, toast, toggle } from "../ui.js";
+import { ask, call, openDialog, toast, toggle } from "../ui.js";
 import { platformHotkey } from "../components/hotkey-input.js";
 import { renderThemeTab } from "../components/theme-tab.js";
 import { offerUpdate } from "../components/update.js";
@@ -106,19 +106,76 @@ async function quietSave(changes) {
 
 const TABS = {
   general: () => generalTab(),
+  theme: () => themeTab(),
   library: () => libraryTab(),
   presence: () => presenceTab(),
   screenshots: () => screenshotsSection(),
+  walkthrough: () => walkthroughSection(),
   profile: () => dataSection(),
   community: () => communityTab(),
-  theme: () => {
-    const box = el("div");
-    renderThemeTab(box, save);
-    return [box];
-  },
-  detection: () => [section("Never detect"), ...blacklistTab(), section("Title rules"), ...rulesTab()],
+  detection: () => [
+    section("Never detect"),
+    ...blacklistTab(),
+    section("Title rules", "", "Read chapters and routes from the window title."),
+    ...rulesTab(),
+  ],
   advanced: () => advancedTab(),
 };
+
+const ABOUT = {
+  general: "Language, startup and the app window.",
+  theme: "Colors and background of the app.",
+  library: "How VNs are named, matched and counted.",
+  presence: "What your Discord status shows while you read.",
+  screenshots: "Keys, sound and folder for screenshots and clips.",
+  walkthrough: "Route guides from the web, shown over the game.",
+  profile: "Keep your Library safe: cloud save, backup file and automatic backups.",
+  community: "Your public page on shiori.maia.moe.",
+  detection: "Which programs count as a visual novel, and how their titles are read.",
+  advanced: "Only needed if something doesn't work as expected.",
+};
+
+const STANDALONE = ".set-card, .backup-card, .cloud-box, .cp, .cp-info";
+
+function tabName(id) {
+  return part("tabs").querySelector(`[data-tab="${id}"]`)?.textContent || id;
+}
+
+function cards(nodes) {
+  const out = [];
+  let body = null;
+  const open = (title) => {
+    const card = el("section", { class: `set-card ${title?.dataset.card || ""}`.trim(), "data-section": title?.dataset.section || "" });
+    if (title) {
+      const head = el("div", { class: "set-card-head" }, el("h3", {}, ...title.childNodes));
+      if (title.dataset.about) {
+        head.append(el("p", {}, title.dataset.about));
+      }
+      card.append(head);
+    }
+    body = el("div", { class: "set-card-body" });
+    card.append(body);
+    out.push(card);
+  };
+  for (const node of nodes.filter(Boolean)) {
+    if (node.classList?.contains("section-title")) {
+      open(node);
+    } else if (node.matches?.(STANDALONE)) {
+      out.push(node);
+      body = null;
+    } else {
+      if (!body) {
+        open(null);
+      }
+      body.append(node);
+    }
+  }
+  return out;
+}
+
+function tabHead(id) {
+  return el("header", { class: "set-head" }, el("h3", {}, tabName(id)), el("p", {}, ABOUT[id] || ""));
+}
 
 function render() {
   const body = part("body");
@@ -126,22 +183,18 @@ function render() {
     button.classList.toggle("on", !query && button.dataset.tab === tab);
   }
   if (!query) {
-    body.replaceChildren(...(TABS[tab] || TABS.general)());
+    const id = TABS[tab] ? tab : "general";
+    body.replaceChildren(tabHead(id), ...cards(TABS[id]()));
     return;
   }
   const groups = [];
   for (const button of part("tabs").querySelectorAll("button")) {
-    const group = el(
-      "div",
-      { class: "settings-group" },
-      el("div", { class: "settings-group-title" }, button.textContent),
-      ...TABS[button.dataset.tab](),
-    );
-    if (filterGroup(group)) {
-      groups.push(group);
+    const found = cards(TABS[button.dataset.tab]()).filter(filterCard);
+    if (found.length || matches(button)) {
+      groups.push(el("div", { class: "settings-group" }, el("div", { class: "settings-group-title" }, button.textContent), ...found));
     }
   }
-  body.replaceChildren(...(groups.length ? groups : [el("div", { class: "muted" }, "No setting matches.")]));
+  body.replaceChildren(...(groups.length ? groups : [el("div", { class: "muted set-empty" }, "No setting matches.")]));
 }
 
 function matches(node) {
@@ -152,53 +205,59 @@ function matches(node) {
   return words.join(" ").toLowerCase().includes(query);
 }
 
-function filterGroup(group) {
-  const [title, ...items] = group.children;
-  if (matches(title)) {
-    return true;
+function filterCard(card) {
+  const head = card.querySelector(":scope > .set-card-head");
+  if ((head && matches(head)) || !card.matches(".set-card")) {
+    return matches(card);
   }
-  const blocks = [];
-  for (const item of items) {
-    if (item.classList.contains("section-title") || !blocks.length) {
-      blocks.push({ title: item.classList.contains("section-title") ? item : null, items: [] });
-    }
-    if (!item.classList.contains("section-title")) {
-      blocks.at(-1).items.push(item);
-    }
-  }
+  const body = card.querySelector(":scope > .set-card-body");
   let any = false;
-  for (const block of blocks) {
-    const all = block.title && matches(block.title);
-    let shown = false;
-    for (const item of block.items) {
-      const keep = all || matches(item);
-      item.hidden = !keep;
-      shown ||= keep;
+  for (const item of [...(body?.children || [])]) {
+    if (matches(item)) {
+      any = true;
+    } else {
+      item.remove();
     }
-    if (block.title) {
-      block.title.hidden = !shown;
-    }
-    any ||= shown;
   }
   return any;
 }
 
-const section = (title, id = "") => el("div", { class: "section-title", "data-section": id }, title);
+const section = (title, id = "", about = "", extra = "") =>
+  el("div", { class: "section-title", "data-section": id, "data-about": about ? t(about) : "", "data-card": extra }, title);
 
 const hint = (text) => el("div", { class: "hint-text" }, text);
+
+function field(label, control, hintText = "") {
+  return el(
+    "div",
+    { class: "field" },
+    el("span", { class: "field-text" }, label, hintText && el("span", { class: "hint" }, hintText)),
+    control,
+  );
+}
+
+function stacked(label, control, hintText = "") {
+  return el(
+    "div",
+    { class: "field-stack" },
+    el("div", { class: "field-label" }, label),
+    control,
+    hintText && hint(hintText),
+  );
+}
 
 function setting(key, label, hintText = "") {
   return toggle(label, store.settings[key], (on) => save({ [key]: on }), hintText);
 }
 
-function numberField(key, label, { min, max, fallback }) {
+function numberField(key, label, { min, max, fallback }, hintText = "") {
   const input = el("input", { type: "number", min, max, value: store.settings[key] ?? fallback });
   input.onchange = () => {
     const value = Math.min(max, Math.max(min, Math.round(Number(input.value) || fallback)));
     input.value = value;
     save({ [key]: value });
   };
-  return el("div", { class: "field" }, el("span", {}, label), input);
+  return field(label, input, hintText);
 }
 
 function textField(key, { placeholder = "", type = "text" } = {}) {
@@ -248,30 +307,52 @@ function languageSection() {
     await save({ language });
     location.reload();
   });
-  return [section("Language"), el("div", { class: "row" }, picker)];
+  return [section("Language"), field("App language", picker, "The window reloads to switch.")];
 }
 
 function generalTab() {
   return [...languageSection(), ...appSection()];
 }
 
+function themeTab() {
+  const box = el("div");
+  renderThemeTab(box, save);
+  return [...box.children].filter((node) => node.tagName !== "P");
+}
+
+function readingSection() {
+  return [
+    section("Reading stats"),
+    setting(
+      "chars_enabled",
+      "Count characters read",
+      "Run a text hooker that copies each line to the clipboard (Textractor with its Copy to Clipboard extension, LunaTranslator…). Each line counts for the VN you're reading. Only the count is saved, never the text.",
+    ),
+    toggle(
+      "Show the reading days calendar",
+      store.settings.library_show_activity !== false,
+      (on) => save({ library_show_activity: on }),
+      "The calendar at the top of the Library.",
+    ),
+  ];
+}
+
 function libraryTab() {
-  return [...coversSection(), ...vndbSection(), ...walkthroughSection(), ...localeSection()];
+  return [...coversSection(), ...readingSection(), ...vndbSection(), ...localeSection()];
 }
 
 function advancedTab() {
   return [
-    hint("Only needed if something doesn't work as expected."),
-    section("Discord"),
+    section("Discord app", "", "Shiori talks to Discord through its own Discord app."),
     ...discordSection(),
     numberField("update_min_interval", "Min. seconds between presence updates", {
       min: 1,
       max: 300,
       fallback: 5,
     }),
-    el("div", { class: "field-label" }, "Fallback Discord asset key"),
-    textField("default_asset_key"),
-    hint(
+    stacked(
+      "Fallback Discord asset key",
+      textField("default_asset_key"),
       "The image Discord shows when the cover can't be: a local file, an NSFW cover, or no cover.",
     ),
   ];
@@ -285,11 +366,15 @@ function discordSection() {
   };
 
   return [
-    el("div", { class: "field-label" }, "Discord Application ID"),
-    ...testedField(clientId, test),
-    hint(
-      "Create one at discord.com/developers → New Application, then paste its Application ID. " +
-        "No bot or OAuth needed.",
+    el(
+      "div",
+      { class: "field-stack" },
+      el("div", { class: "field-label" }, "Discord Application ID"),
+      ...testedField(clientId, test),
+      hint(
+        "Create one at discord.com/developers → New Application, then paste its Application ID. " +
+          "No bot or OAuth needed.",
+      ),
     ),
   ];
 }
@@ -300,7 +385,7 @@ function presenceLanguageField() {
     first: { code: "app", name: "Same as the app", flag: "__" },
     right: true,
   });
-  return el("div", { class: "field" }, el("span", {}, "Language on Discord"), picker);
+  return field("Language on Discord", picker);
 }
 
 function titleLanguageField() {
@@ -313,7 +398,11 @@ function titleLanguageField() {
   );
   select.value = store.settings.title_language || "romanized";
   select.onchange = () => save({ title_language: select.value });
-  return el("div", { class: "field" }, el("span", {}, "Title on Discord"), select);
+  return field(
+    "Title on Discord",
+    select,
+    "The original and English titles come from VNDB. VNs without one keep the romanized title.",
+  );
 }
 
 function presenceTab() {
@@ -327,14 +416,13 @@ function presenceTab() {
 
 function presenceSection(custom) {
   return [
-    section("Presence"),
-    ...(custom ? [hint("Your own layout is on: it replaces the lines set below.")] : []),
+    section("What Discord shows"),
+    ...(custom ? [el("div", { class: "set-note" }, "Your own layout is on: it replaces the lines set below.")] : []),
     presenceLanguageField(),
     titleLanguageField(),
-    hint("The original and English titles come from VNDB. VNs without one keep the romanized title."),
     el(
       "div",
-      { class: custom ? "locked" : "", title: custom ? "Set by your own layout" : "" },
+      { class: `set-rows${custom ? " locked" : ""}`, title: custom ? "Set by your own layout" : "" },
       setting("show_section", "Show where you are in the story", "The “Reading・Chapter 1” line."),
       setting("show_total_read", "Show total time read", "The “Total read: 3h 40m” line."),
       setting(
@@ -345,6 +433,7 @@ function presenceSection(custom) {
       setting("show_elapsed", "Show elapsed time"),
       setting("show_vndb_button", "Add a “View on VNDB” button"),
     ),
+    section("When you stop reading"),
     setting("clear_on_close", "Clear presence when the VN closes"),
     setting(
       "idle_when_unfocused",
@@ -373,7 +462,7 @@ function idlePresence() {
     ),
   );
   select.onchange = () => save({ idle_presence: select.value });
-  return el("div", { class: "field" }, el("span", {}, "While idle"), select);
+  return field("While idle", select);
 }
 
 function coversSection() {
@@ -395,7 +484,17 @@ function coversSection() {
   appTitle.value = store.settings.app_title_language === "original" ? "original" : "romanized";
   appTitle.onchange = () => save({ app_title_language: appTitle.value });
   return [
-    section("Covers & matching"),
+    section("Titles & covers"),
+    field(
+      "Title in the app",
+      appTitle,
+      "The original title comes from VNDB. VNs without one keep the romanized title. Discord has its own setting.",
+    ),
+    setting(
+      "release_titles",
+      "Show release names",
+      "Off: a VN keeps its own title after you pick a release. On: it shows the release's name, here and on Discord.",
+    ),
     setting(
       "allow_nsfw_covers",
       "Allow NSFW-flagged covers",
@@ -406,15 +505,7 @@ function coversSection() {
       "Use Steam library names",
       "Gives much better VNDB matches for games installed through Steam.",
     ),
-    el("div", { class: "field" }, el("span", {}, "Default release medium"), medium),
-    hint("The initial medium filter when choosing a VNDB release."),
-    setting(
-      "release_titles",
-      "Show release names",
-      "Off: a VN keeps its own title after you pick a release. On: it shows the release's name, here and on Discord.",
-    ),
-    el("div", { class: "field" }, el("span", {}, "Title in the app"), appTitle),
-    hint("The original title comes from VNDB. VNs without one keep the romanized title. Discord has its own setting."),
+    field("Default release medium", medium, "The initial medium filter when choosing a VNDB release."),
   ];
 }
 
@@ -433,12 +524,16 @@ function vndbSection() {
   };
 
   return [
-    section("VNDB list", "vndb"),
-    el("div", { class: "field-label" }, "Personal token"),
-    ...testedField(token, test),
-    hint(
-      "vndb.org → your profile → Edit → Applications → New token, with access to your list and " +
-        "permission to edit it.",
+    section("VNDB list", "vndb", "Keep your VNDB list and Shiori in step."),
+    el(
+      "div",
+      { class: "field-stack" },
+      el("div", { class: "field-label" }, "Personal token"),
+      ...testedField(token, test),
+      hint(
+        "vndb.org → your profile → Edit → Applications → New token, with access to your list and " +
+          "permission to edit it.",
+      ),
     ),
     setting(
       "vndb_sync",
@@ -460,8 +555,11 @@ function pullSection() {
   const button = el("button", { class: "btn secondary" }, "Load from VNDB…");
   button.onclick = () => pullFromVndb(button);
   return [
-    el("div", { class: "row" }, button),
-    hint("Compare your VNDB list with Shiori: statuses, ratings, finish dates, time read and VNs that are missing. You pick what to take, nothing changes before that."),
+    field(
+      "Compare with VNDB",
+      button,
+      "Statuses, ratings, finish dates, time read and VNs that are missing. You pick what to take, nothing changes before that.",
+    ),
   ];
 }
 
@@ -490,50 +588,28 @@ function screenshotsSection() {
   listen.onclick = () => invoke("play_shutter", { volume: Number(volume.value) });
 
   return [
-    el(
-      "div",
-      { class: "backup-card shots-card" },
-      el("b", { class: "backup-card-title" }, "Screenshots"),
-      el(
-        "div",
-        { class: "shots-grid" },
-        el(
-          "div",
-          { class: "shots-item" },
-          el("div", { class: "field" }, el("span", {}, "Capture key"), key),
-          hint(
-            "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works " +
-              "while the game's window is in front, so other programs keep the key.",
-          ),
-        ),
-        el(
-          "div",
-          { class: "shots-item" },
-          el(
-            "div",
-            { class: "field" },
-            el("span", {}, "Capture sound"),
-            el("div", { class: "row" }, volume, volumeLabel, listen),
-          ),
-        ),
-      ),
-      toggle(
-        "Copy to the clipboard too",
-        store.settings.screenshot_clipboard === true,
-        (on) => save({ screenshot_clipboard: on }),
-        "Paste it right away in Discord or anywhere else. The file is saved either way.",
-      ),
-      el(
-        "div",
-        { class: "shots-folder" },
-        el("div", { class: "field-label" }, "Folder"),
-        pathRow("screenshot_dir", {
-          title: "Screenshot folder",
-          folder: true,
-          placeholder: store.defaultScreenshotRoot,
-        }),
-        hint("Each VN gets its own folder in there. Screenshots already taken aren't moved."),
-      ),
+    section("Screenshots", "", "", "shots-card"),
+    field(
+      "Capture key",
+      key,
+      "Click, then press the key or combination (Esc cancels, Backspace turns it off). It only works " +
+        "while the game's window is in front, so other programs keep the key.",
+    ),
+    field("Capture sound", el("div", { class: "row" }, volume, volumeLabel, listen)),
+    toggle(
+      "Copy to the clipboard too",
+      store.settings.screenshot_clipboard === true,
+      (on) => save({ screenshot_clipboard: on }),
+      "Paste it right away in Discord or anywhere else. The file is saved either way.",
+    ),
+    stacked(
+      "Folder",
+      pathRow("screenshot_dir", {
+        title: "Screenshot folder",
+        folder: true,
+        placeholder: store.defaultScreenshotRoot,
+      }),
+      "Each VN gets its own folder in there. Screenshots already taken aren't moved.",
     ),
     ...clips,
   ];
@@ -649,22 +725,18 @@ function clipsSection() {
   options.hidden = store.settings.clip_enabled === false;
 
   return [
-    el(
-      "div",
-      { class: "backup-card shots-card" },
-      el("b", { class: "backup-card-title" }, "Clips"),
-      toggle(
-        "Turn on clips",
-        store.settings.clip_enabled !== false,
-        (on) => {
-          options.hidden = !on;
-          save({ clip_enabled: on });
-        },
-        "Off: the clip keys stay free for other apps and nothing is recorded. Clips are saved as MP4 next " +
-          "to your screenshots.",
-      ),
-      options,
+    section("Clips", "", "", "shots-card"),
+    toggle(
+      "Turn on clips",
+      store.settings.clip_enabled !== false,
+      (on) => {
+        options.hidden = !on;
+        save({ clip_enabled: on });
+      },
+      "Off: the clip keys stay free for other apps and nothing is recorded. Clips are saved as MP4 next " +
+        "to your screenshots.",
     ),
+    options,
   ];
 }
 
@@ -738,6 +810,17 @@ function recorderSection() {
   return box;
 }
 
+function choice(key, label, options, fallback, hintText = "") {
+  const current = store.settings[key] || fallback;
+  const select = el(
+    "select",
+    { "aria-label": label },
+    ...options.map(([value, text]) => el("option", { value, selected: value === current }, t(text))),
+  );
+  select.onchange = () => save({ [key]: select.value });
+  return field(label, select, hintText);
+}
+
 function walkthroughLook() {
   const range = el("input", { type: "range", min: 0, max: 100, step: 5, value: store.settings.walkthrough_opacity ?? 90 });
   const label = el("span", { class: "muted", style: { width: "44px", textAlign: "right" } });
@@ -746,8 +829,11 @@ function walkthroughLook() {
   range.onchange = () => save({ walkthrough_opacity: Number(range.value) });
   showValue();
   return [
-    el("div", { class: "field" }, el("span", {}, "Background"), el("div", { class: "row" }, range, label)),
-    hint("0%: only the text stays, with a shadow so you can read it over the game."),
+    field(
+      "Background",
+      el("div", { class: "row" }, range, label),
+      "0%: only the text stays, with a shadow so you can read it over the game.",
+    ),
     toggle(
       "Show buttons only on hover",
       !!store.settings.walkthrough_hover_controls,
@@ -758,16 +844,26 @@ function walkthroughLook() {
 }
 
 function walkthroughSection() {
-  const options = el(
-    "div",
-    { class: "walkthrough-options" },
-    el(
-      "div",
-      { class: "field" },
-      el("span", {}, "Walkthrough key"),
-      platformHotkey("walkthrough", store.settings.walkthrough_hotkey, (value) => save({ walkthrough_hotkey: value })),
+  const enabled = store.settings.walkthrough_enabled !== false;
+  const head = [
+    el("div", { class: "section-title" }, "Walkthrough", " ", el("span", { class: "labs-tag" }, "beta")),
+    toggle(
+      "Turn on walkthroughs",
+      enabled,
+      (on) => save({ walkthrough_enabled: on }),
+      "Off: no walkthrough on VN pages, no window over the game, and the walkthrough key stays free.",
     ),
-    hint("Shows or hides the walkthrough over the game. It only works while the game's window is in front."),
+  ];
+  if (!enabled) {
+    return head;
+  }
+  return [
+    ...head,
+    field(
+      "Walkthrough key",
+      platformHotkey("walkthrough", store.settings.walkthrough_hotkey, (value) => save({ walkthrough_hotkey: value })),
+      "Shows or hides the walkthrough over the game. It only works while the game's window is in front.",
+    ),
     toggle(
       "Translate to English",
       store.settings.walkthrough_english !== false,
@@ -780,36 +876,22 @@ function walkthroughSection() {
       (on) => save({ walkthrough_spoilers: on }),
       "Off: route names and endings stay blurred until you click them.",
     ),
+    section("Look"),
     ...walkthroughLook(),
-  );
-  options.hidden = store.settings.walkthrough_enabled === false;
-  return [
-    el("div", { class: "section-title" }, "Walkthrough", " ", el("span", { class: "labs-tag" }, "beta")),
-    toggle(
-      "Turn on walkthroughs",
-      store.settings.walkthrough_enabled !== false,
-      (on) => {
-        options.hidden = !on;
-        save({ walkthrough_enabled: on });
-      },
-      "Off: no walkthrough on VN pages, no window over the game, and the walkthrough key stays free.",
-    ),
-    options,
   ];
 }
 
 function localeSection() {
   const exe = (name) => [{ name, extensions: ["exe"] }];
   return [
-    section("Japanese locale"),
-    hint(
+    section(
+      "Japanese locale",
+      "",
       "For VNs that show garbled text or won't start: pick “Launch with” on a game's page in the " +
         "Library, and Play starts it through one of these.",
     ),
-    el("div", { class: "field-label" }, "Locale Emulator  (LEProc.exe)"),
-    pathRow("locale_emulator_path", { title: "Locate LEProc.exe", filters: exe("LEProc.exe") }),
-    el("div", { class: "field-label" }, "NTLEA  (ntleas.exe)"),
-    pathRow("ntlea_path", { title: "Locate ntleas.exe", filters: exe("ntleas.exe") }),
+    stacked("Locale Emulator  (LEProc.exe)", pathRow("locale_emulator_path", { title: "Locate LEProc.exe", filters: exe("LEProc.exe") })),
+    stacked("NTLEA  (ntleas.exe)", pathRow("ntlea_path", { title: "Locate ntleas.exe", filters: exe("ntleas.exe") })),
   ];
 }
 
@@ -820,15 +902,9 @@ function appSection() {
   });
 
   return [
-    section("App"),
-    toggle(
-      "Top bar",
-      store.settings.labs_topbar !== false,
-      (on) => save({ labs_topbar: on }),
-      "Shows the VN you're reading, the search, the status and Pause at the top.",
-    ),
-    setting("start_minimized", "Start minimized to the tray"),
+    section("Startup"),
     autostart,
+    setting("start_minimized", "Start minimized to the tray"),
     setting(
       "check_updates",
       "Check for updates at launch",
@@ -836,11 +912,18 @@ function appSection() {
         version: store.version,
       }),
     ),
+    section("Window"),
+    toggle(
+      "Top bar",
+      store.settings.labs_topbar !== false,
+      (on) => save({ labs_topbar: on }),
+      "Shows the VN you're reading, the search, the status and Pause at the top.",
+    ),
   ];
 }
 
 function dataSection() {
-  const exportButton = el("button", { class: "btn secondary", onclick: exportData }, "Export…");
+  const exportButton = el("button", { class: "btn secondary", onclick: () => exportData(exportButton) }, "Export…");
   const importButton = el("button", { class: "btn secondary", onclick: importData }, "Import…");
 
   const file = el(
@@ -853,10 +936,11 @@ function dataSection() {
       "Settings, the Library (time read, history, statuses) and custom covers in one file, to move to " +
         "another PC or keep a copy. It includes your VNDB token: don't share it.",
     ),
+    dataPath(),
     el("div", { class: "row backup-card-actions" }, exportButton, importButton),
   );
 
-  return [cloudBox(file)];
+  return [cloudBox(file), localBackups()];
 }
 
 const PRIVACY_URL = "https://shiori.maia.moe/privacy";
@@ -864,11 +948,107 @@ const CLOUD_FRESH = 60000;
 let cloudStatus = null;
 let cloudChecked = 0;
 
+function dataPath() {
+  const path = el("button", { class: "link small-text data-path", title: "Open folder" });
+  invoke("data_folder").then((folder) => {
+    path.textContent = folder;
+    path.onclick = () => call("open_path", { path: folder });
+  });
+  return el("div", { class: "data-path-row" }, el("span", { class: "muted small-text" }, "Your data:"), path);
+}
+
+const BACKUP_KINDS = {
+  daily: "Daily",
+  manual: "Manual",
+  "before-import": "Before restore",
+  other: "Other",
+};
+
+function localBackups() {
+  const list = el("div", { class: "local-backups" });
+  const now = el("button", { class: "btn secondary small" }, "Back up now");
+  const folder = el("button", { class: "link small-text" }, "Open folder");
+  folder.onclick = async () => call("open_path", { path: await invoke("backup_folder") });
+
+  const refresh = async () => {
+    const backups = await call("list_backups");
+    list.replaceChildren(
+      ...(backups.length
+        ? backups.map((backup) => backupRow(backup, refresh))
+        : [el("div", { class: "muted small-text" }, "The first one is made shortly after the app starts.")]),
+    );
+  };
+  now.onclick = async () => {
+    now.disabled = true;
+    try {
+      await call("backup_now");
+      toast("Backup saved");
+      await refresh();
+    } finally {
+      now.disabled = false;
+    }
+  };
+  refresh();
+
+  return el(
+    "div",
+    { class: "backup-card local-backup-card" },
+    el("div", { class: "row spread" }, el("b", { class: "backup-card-title" }, "Backups on this PC"), now),
+    el(
+      "span",
+      { class: "muted backup-card-text" },
+      "Made once a day when the app starts, and before every restore. The last 7 daily ones are kept. " +
+        "Manual and before-restore backups are never deleted automatically.",
+    ),
+    list,
+    el("div", { class: "row" }, folder),
+  );
+}
+
+function backupRow(backup, refresh) {
+  const restore = el("button", { class: "btn secondary small" }, "Restore");
+  restore.onclick = async () => {
+    const sure = await ask(
+      "Restore this backup?",
+      t("Your settings and Library go back to {date}. What you have now is saved first.", {
+        date: cloudDate(backup.time * 1000),
+      }),
+      { yes: "Restore", danger: true },
+    );
+    if (!sure) {
+      return;
+    }
+    const count = await call("import_data", { path: backup.path });
+    toast(t("Loaded {vns} and the settings", { vns: plural(count, "VN") }));
+    refresh();
+  };
+  const remove = el("button", { class: "btn secondary small", title: "Delete this backup" }, "✕");
+  remove.onclick = async () => {
+    const sure = await ask("Delete this backup?", cloudDate(backup.time * 1000), { yes: "Delete", danger: true });
+    if (sure) {
+      await call("delete_backup", { name: backup.name });
+      refresh();
+    }
+  };
+  return el(
+    "div",
+    { class: "local-backup" },
+    el("b", {}, cloudDate(backup.time * 1000)),
+    el("span", {}, BACKUP_KINDS[backup.kind] || BACKUP_KINDS.other),
+    el("span", { class: "muted small-text" }, cloudSize(backup.size)),
+    restore,
+    remove,
+  );
+}
+
 function cloudDate(ms) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 function cloudSize(bytes) {
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+  }
   if (bytes < 1024 * 1024) {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
@@ -1043,7 +1223,7 @@ function cloudBox(file) {
   async function deleteCloud() {
     const sure = await ask(
       "Delete my cloud data",
-      "This removes your cloud backup and signs you out on every PC. Your data on this PC stays.",
+      "This deletes your cloud backup and your Shiori account on the site: profile, posts, follows, reviews and images. You're signed out on every PC. Your data on this PC stays.",
       { yes: "Delete", danger: true },
     );
     if (sure) {
@@ -1071,7 +1251,38 @@ function cloudBox(file) {
 }
 
 
-async function exportData() {
+async function exportData(button) {
+  const picked = { shots: false, mascots: false };
+  const shotsSize = el("span", { class: "muted export-size" }, "…");
+  const mascotsSize = el("span", { class: "muted export-size" }, "…");
+  invoke("export_sizes")
+    .then((sizes) => {
+      shotsSize.textContent = sizes.shots ? `~ ${cloudSize(sizes.shots)}` : t("Empty");
+      mascotsSize.textContent = sizes.mascots ? `~ ${cloudSize(sizes.mascots)}` : t("Empty");
+    })
+    .catch(() => {
+      shotsSize.textContent = "";
+      mascotsSize.textContent = "";
+    });
+  const sure = await openDialog({
+    title: "Export data",
+    body: el(
+      "div",
+      { class: "export-pick" },
+      el("p", { class: "muted small-text" }, "Settings, the Library and custom covers are always included."),
+      el("div", { class: "export-row" }, toggle(t("Screenshots and clips"), false, (on) => (picked.shots = on)), shotsSize),
+      el("div", { class: "export-row" }, toggle(t("Mascots"), false, (on) => (picked.mascots = on)), mascotsSize),
+      el("p", { class: "muted small-text" }, "Screenshots and clips can make the file big."),
+    ),
+    actions: [
+      { label: "Cancel", kind: "secondary", value: null },
+      { label: "Export…", value: true },
+    ],
+  });
+  if (!sure) {
+    return;
+  }
+  const extra = picked.shots || picked.mascots;
   const path = await pickSaveFile({
     title: "Export data",
     defaultPath: await invoke("backup_default_name"),
@@ -1080,8 +1291,19 @@ async function exportData() {
   if (!path) {
     return;
   }
-  const count = await call("export_data", { path });
-  toast(t("Saved {vns} and your settings", { vns: plural(count, "VN") }));
+  button.disabled = true;
+  button.textContent = t("Exporting…");
+  try {
+    const count = await call("export_data", { path, ...picked });
+    toast(
+      extra
+        ? t("Saved {vns}, your settings and the files you picked", { vns: plural(count, "VN") })
+        : t("Saved {vns} and your settings", { vns: plural(count, "VN") }),
+    );
+  } finally {
+    button.disabled = false;
+    button.textContent = t("Export…");
+  }
 }
 
 async function importData() {
@@ -1245,9 +1467,9 @@ function blacklistTab() {
       "Programs that are never detected as a visual novel. Their games are also hidden from the Library. " +
         "Browsers, Discord, Steam, OBS… are always ignored.",
     ),
-    el("div", { class: "chips", style: { margin: "8px 0 14px" } }, chips),
+    el("div", { class: "chips", style: { margin: "4px 0 10px" } }, chips),
     el("div", { class: "row" }, picker),
-    el("div", { class: "row", style: { marginTop: "8px" } }, input, el("button", { class: "btn", onclick: add }, "Add")),
+    el("div", { class: "row" }, input, el("button", { class: "btn", onclick: add }, "Add")),
   ];
 }
 

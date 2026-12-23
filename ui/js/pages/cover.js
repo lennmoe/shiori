@@ -262,7 +262,7 @@ async function selectRelease(vn, gameKey = key, inPlace = false) {
   });
   const language = el("select", { "aria-label": "Language" });
   const platform = el("select", { "aria-label": "Platform" });
-  const mediumHelp = "Change the default in Settings → General → Covers & matching.";
+  const mediumHelp = "Change the default in Settings → Library → Titles & covers.";
   const medium = el(
     "select",
     { "aria-label": "Release medium", title: mediumHelp },

@@ -628,3 +628,214 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.settings-tabs-group {
+  padding: 14px 12px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+.settings-tabs-group:first-child {
+  padding-top: 2px;
+}
+
+.settings-nav {
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.card.settings-body.settings-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 6px 24px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow-x: hidden;
+}
+
+.set-head {
+  padding: 4px 2px 2px;
+}
+
+.set-head h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.set-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.set-card {
+  padding: 16px 20px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.set-card:not(:has(.set-card-head)) {
+  padding-top: 8px;
+}
+
+.set-card-head {
+  padding-bottom: 4px;
+}
+
+.set-card-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.set-card-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.set-card-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.set-card-body > [hidden] {
+  display: none !important;
+}
+
+.settings-cards .toggle {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 11px 0;
+}
+
+.settings-cards .toggle > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-cards .toggle .hint,
+.field-text .hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.settings-cards .field {
+  gap: 10px 24px;
+  padding: 11px 0;
+}
+
+.field-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 0;
+}
+
+.field-stack > .field-label {
+  margin: 0;
+  color: var(--text);
+  font-size: inherit;
+}
+
+.field-stack > .hint-text {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.set-card-body > :is(.toggle, .field, .field-stack, .set-rows) + :is(.toggle, .field, .field-stack, .set-rows),
+.set-rows > .toggle + .toggle {
+  border-top: 1px solid var(--border);
+}
+
+.set-note {
+  margin: 6px 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+
+.set-card-body > .hint-text {
+  margin: 6px 0 8px;
+}
+
+.set-card-body > textarea {
+  margin: 4px 0 2px;
+}
+
+.set-card-body > .row:last-child {
+  padding-bottom: 12px;
+}
+
+.set-card.shots-card .clip-groups {
+  margin: 4px 0 12px;
+}
+
+.set-card.shots-card .clip-group {
+  background: var(--surface-alt);
+}
+
+.settings-cards .backup-card,
+.settings-cards .cloud-account {
+  background: var(--surface);
+}
+
+.settings-cards .backup-grid .backup-card {
+  background: var(--surface);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.set-empty {
+  padding: 20px 4px;
+}
+
+@media (max-width: 760px) {
+  .settings-tabs-group {
+    display: none;
+  }
+
+  .settings-nav {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+.settings-cards .pb-head > span {
+  flex: 1;
+}
+
+.settings-cards .pb-head + .muted {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+}
+
+.settings-cards .pb {
+  padding-bottom: 12px;
+}

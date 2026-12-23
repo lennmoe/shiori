@@ -6,18 +6,23 @@
   <nav class="settings-nav">
     <input class="settings-search" data-id="search" type="search" placeholder="Search settings…" />
     <div class="settings-tabs" data-id="tabs">
+      <span class="settings-tabs-group">App</span>
       <button data-tab="general">General</button>
-      <button data-tab="library">Library</button>
-      <button data-tab="presence">Presence</button>
-      <button data-tab="screenshots">Screenshots</button>
-      <button data-tab="profile">Profile & backup</button>
-      <button data-tab="community">Community</button>
       <button data-tab="theme">Theme</button>
+      <span class="settings-tabs-group">While you read</span>
+      <button data-tab="library">Library</button>
+      <button data-tab="presence">Discord status</button>
+      <button data-tab="screenshots">Screenshots & clips</button>
+      <button data-tab="walkthrough">Walkthroughs</button>
+      <span class="settings-tabs-group">Your data</span>
+      <button data-tab="profile">Backup & sync</button>
+      <button data-tab="community">Community</button>
+      <span class="settings-tabs-group">More</span>
       <button data-tab="detection">Detection</button>
       <button data-tab="advanced">Advanced</button>
     </div>
   </nav>
-  <div class="card settings-body" data-id="body"></div>
+  <div class="card settings-body settings-cards" data-id="body"></div>
 </div>
 
 <div class="settings-footer">
