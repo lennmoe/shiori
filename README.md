@@ -213,3 +213,4 @@ Want to add or fix a language? Edit the file in [`ui/locales`](ui/locales) and o
 - Data from [VNDB](https://vndb.org)
 - Flags from [osu-resources](https://github.com/ppy/osu-resources) by ppy ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/))
 - AI cutouts with [anime-seg](https://github.com/SkyTNT/anime-segmentation) and [ONNX Runtime](https://github.com/microsoft/onnxruntime)
+- Walkthrough translations by Google Translate
