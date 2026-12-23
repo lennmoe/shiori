@@ -6,18 +6,18 @@ use serde_json::Value;
 const FILES: [(&str, &str); 14] = [
     ("en", include_str!("../../ui/locales/en.json")),
     ("fr", include_str!("../../ui/locales/fr.json")),
-    ("es", include_str!("../../ui/locales/es.json")),
+    ("ja", include_str!("../../ui/locales/ja.json")),
     ("pt", include_str!("../../ui/locales/pt.json")),
     ("ru", include_str!("../../ui/locales/ru.json")),
-    ("ja", include_str!("../../ui/locales/ja.json")),
+    ("es", include_str!("../../ui/locales/es.json")),
     ("vi", include_str!("../../ui/locales/vi.json")),
-    ("zh-TW", include_str!("../../ui/locales/zh-TW.json")),
-    ("zh-HK", include_str!("../../ui/locales/zh-HK.json")),
-    ("zh-CN", include_str!("../../ui/locales/zh-CN.json")),
     ("ko", include_str!("../../ui/locales/ko.json")),
     ("id", include_str!("../../ui/locales/id.json")),
     ("de", include_str!("../../ui/locales/de.json")),
     ("tr", include_str!("../../ui/locales/tr.json")),
+    ("zh-TW", include_str!("../../ui/locales/zh-TW.json")),
+    ("zh-HK", include_str!("../../ui/locales/zh-HK.json")),
+    ("zh-CN", include_str!("../../ui/locales/zh-CN.json")),
 ];
 
 static LANGUAGES: LazyLock<Vec<(&'static str, Value)>> = LazyLock::new(|| {
