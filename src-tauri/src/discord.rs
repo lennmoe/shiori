@@ -97,6 +97,7 @@ fn open_stream(name: &str, i: u32) -> std::io::Result<Stream> {
         dirs.push(run.join("app/com.discordapp.Discord"));
         dirs.push(run.join("snap.discord"));
     }
+    dirs.push(std::env::temp_dir());
     dirs.push(PathBuf::from("/tmp"));
     let mut last = std::io::Error::new(std::io::ErrorKind::NotFound, "no Discord socket found");
     for dir in dirs {

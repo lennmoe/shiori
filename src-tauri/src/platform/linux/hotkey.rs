@@ -7,6 +7,7 @@ use std::sync::Mutex;
 static TRIGGERS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 use crate::state::Shared;
 use crate::shell::host_command;
+pub use super::super::unix::run_action;
 
 pub fn parse(_text: &str) -> Option<(u32, u32)> { None }
 pub fn normalize(text: &str) -> String { text.to_string() }
@@ -114,30 +115,6 @@ async fn listen(app: AppHandle) -> ashpd::Result<()> {
         run_action(&app, event.shortcut_id());
     }
     Ok(())
-}
-
-pub fn run_action(app: &tauri::AppHandle, name: &str) {
-    let shared: Arc<Shared> = shared(app);
-    match name {
-        "walkthrough" => crate::ui_windows::toggle_walkthrough(&shared),
-        "replay" => {
-            let shared = Arc::clone(&shared);
-            std::thread::spawn(move || crate::clip::save_replay(&shared));
-        }
-        "clip" => {
-            let shared = Arc::clone(&shared);
-            std::thread::spawn(move || crate::clip::toggle(&shared));
-        }
-        "mascot" => {
-            let key = shared.config.lock().unwrap().str("mascot_click_hotkey");
-            crate::mascot::toggle_view_only(&shared.app, &key);
-        }
-        "screenshot" => {
-            let shared = Arc::clone(&shared);
-            std::thread::spawn(move || crate::screenshots::take(&shared));
-        }
-        other => eprintln!("unknown action: {other}"),
-    }
 }
 
 pub fn trigger_for(action: &str) -> Option<String> {

@@ -1,5 +1,5 @@
 use std::fs;
-use crate::engines::is_helper_exe;
+use super::super::unix::guess_title;
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct WindowInfo {
@@ -63,53 +63,6 @@ fn normalize(wine_path: &str, env: &[String]) -> String {
         Ok(drive_root) => format!("{}{}", drive_root.display(), path_on_drive),
         Err(_) => path,
     }
-}
-
-const GENERIC_NAMES: &[&str] = &[
-    "game", "data", "bin", "bin32", "bin64", "binaries", "win32", "win64", "x86", "x64",
-    "release", "debug", "app", "application", "main", "start", "run", "play", "launch",
-    "exe", "program", "system", "client", "engine",
-
-    "nw", "krkr", "krkrz", "kirikiri", "bgi", "cs2", "ons", "onscripter", "reallive",
-    "siglusengine", "renpy",
-];
-
-const BOUNDARY_FOLDERS: &[&str] = &[
-    "drive_c", "program files", "program files (x86)", "windows", "users", "steamapps",
-    "common", "games", "home", "usr", "opt", "mnt", "media", "pfx", "dosdevices", "compatdata",
-];
-
-fn is_generic(name: &str) -> bool {
-    let lower = name.trim().to_lowercase();
-    lower.is_empty()
-        || (lower.is_ascii() && lower.len() < 3)
-        || GENERIC_NAMES.contains(&lower.as_str())
-        || is_helper_exe(&format!("{lower}.exe"))
-}
-
-fn is_boundary(folder: &str) -> bool {
-    folder.ends_with(':') || BOUNDARY_FOLDERS.contains(&folder.to_lowercase().as_str())
-}
-
-fn guess_title(exe_path: &str) -> String {
-    let mut parts = exe_path.rsplit('/').filter(|part| !part.is_empty());
-    let file_name = parts.next().unwrap_or("");
-    let exe_name = match file_name.len().checked_sub(4).and_then(|at| file_name.get(at..)) {
-        Some(ext) if ext.eq_ignore_ascii_case(".exe") => &file_name[..file_name.len() - 4],
-        _ => file_name,
-    };
-    if !is_generic(exe_name) {
-        return exe_name.to_string();
-    }
-    for folder in parts.take(5) {
-        if is_boundary(folder) {
-            break;
-        }
-        if !is_generic(folder) {
-            return folder.to_string();
-        }
-    }
-    exe_name.to_string()
 }
 
 fn steam_title(app_id: u32, exe_path: &str) -> Option<String> {
@@ -231,35 +184,3 @@ pub fn cursor_pos() -> Option<(i32, i32)> { None }
 pub fn work_area() -> (i32, i32, i32, i32) { (0, 0, 1920, 1080) }
 pub fn work_area_at(_x: i32, _y: i32) -> (i32, i32, i32, i32) { work_area() }
 pub fn virtual_screen() -> (i32, i32, i32, i32) { (0, 0, 1920, 1080) }
-
-#[cfg(test)]
-mod tests {
-    use super::guess_title;
-
-    #[test]
-    fn guesses_a_title_from_the_exe_then_the_folders() {
-        let cases = [
-            ("/home/user/Games/Tsukihime/Game/tsukihime.exe", "tsukihime"),
-            ("/home/user/Games/Tsukihime/Game/Game.exe", "Tsukihime"),
-            ("/home/user/Games/Foo/bin/start.exe", "Foo"),
-            ("/home/user/Games/Foo/bin64/Launcher.exe", "Foo"),
-            ("/home/user/Games/Foo/nw.exe", "Foo"),
-            ("/home/user/Games/Foo/Game/Release/GAME.EXE", "Foo"),
-            ("/home/user/.wine/drive_c/Games/Foo/game.exe", "Foo"),
-            ("C:/Games/Tsukihime/Game/Game.exe", "Tsukihime"),
-            ("/home/user/Games/素晴らしき日々/start.exe", "素晴らしき日々"),
-            ("/games/Foo/nine_kokoiro.exe", "nine_kokoiro"),
-        ];
-        for (path, want) in cases {
-            assert_eq!(guess_title(path), want, "path: {path}");
-        }
-    }
-
-    #[test]
-    fn stops_at_folders_that_only_hold_games() {
-        assert_eq!(guess_title("/home/user/Games/game.exe"), "game");
-        assert_eq!(guess_title("/home/user/.wine/drive_c/Game.exe"), "Game");
-        assert_eq!(guess_title("/Deep/bin/bin/bin/bin/bin/Game.exe"), "Game");
-        assert_eq!(guess_title(""), "");
-    }
-}

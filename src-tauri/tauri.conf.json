@@ -43,6 +43,10 @@
         "displayLanguageSelector": true
       }
     },
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
+    },
     "linux": {
       "appimage": {
         "bundleMediaFramework": true

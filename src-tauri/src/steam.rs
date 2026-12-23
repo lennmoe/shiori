@@ -15,6 +15,13 @@ fn steam_path() -> Option<PathBuf> {
 #[cfg(not(windows))]
 fn steam_path() -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var("HOME").ok()?);
+    let bottles = std::fs::read_dir(home.join("Library/Application Support/CrossOver/Bottles"))
+        .map(|dir| {
+            dir.flatten()
+                .map(|bottle| bottle.path().join("drive_c/Program Files (x86)/Steam"))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
     [
         home.join(".local/share/Steam"),
         home.join(".steam/steam"),
@@ -22,6 +29,7 @@ fn steam_path() -> Option<PathBuf> {
         home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
     ]
     .into_iter()
+    .chain(bottles)
     .find(|p| p.join("steamapps").is_dir())
 }
 
