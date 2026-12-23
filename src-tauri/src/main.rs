@@ -344,6 +344,7 @@ fn main() {
             commands::screenshots::cancel_clip_export,
             commands::screenshots::screenshot_info,
             commands::screenshots::thumbnail,
+            commands::screenshots::cached_thumbnails,
             commands::screenshots::delete_screenshot,
             commands::screenshots::copy_image_file,
             commands::screenshots::open_path,

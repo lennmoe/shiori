@@ -32,7 +32,7 @@ pub fn store_download(downloads_dir: &Path, url: &str, bytes: &[u8]) -> Result<P
     Ok(dest)
 }
 
-pub fn thumbnail(thumbs_dir: &Path, path: &Path, w: u32, h: u32) -> Result<PathBuf, String> {
+fn thumbnail_path(thumbs_dir: &Path, path: &Path, w: u32, h: u32) -> Result<PathBuf, String> {
     let meta = fs::metadata(path).map_err(|e| e.to_string())?;
     let stamp = meta
         .modified()
@@ -42,7 +42,15 @@ pub fn thumbnail(thumbs_dir: &Path, path: &Path, w: u32, h: u32) -> Result<PathB
         .unwrap_or(0);
 
     let tag = format!("{}|{stamp}|{}|{w}x{h}", path.display(), meta.len());
-    let cached = thumbs_dir.join(format!("{}.jpg", short_hash(tag.as_bytes(), 24)));
+    Ok(thumbs_dir.join(format!("{}.jpg", short_hash(tag.as_bytes(), 24))))
+}
+
+pub fn cached_thumbnail(thumbs_dir: &Path, path: &Path, w: u32, h: u32) -> Option<PathBuf> {
+    thumbnail_path(thumbs_dir, path, w, h).ok().filter(|cached| cached.exists())
+}
+
+pub fn thumbnail(thumbs_dir: &Path, path: &Path, w: u32, h: u32) -> Result<PathBuf, String> {
+    let cached = thumbnail_path(thumbs_dir, path, w, h)?;
     if cached.exists() {
         return Ok(cached);
     }
@@ -72,8 +80,10 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("cover.jpg");
         RgbImage::from_pixel(40, 60, image::Rgb([200, 40, 90])).save_with_format(&path, image::ImageFormat::Png).unwrap();
+        assert!(cached_thumbnail(&dir.join("thumbs"), &path, 20, 30).is_none());
         let thumb = thumbnail(&dir.join("thumbs"), &path, 20, 30).unwrap();
         assert!(thumb.is_file());
+        assert_eq!(cached_thumbnail(&dir.join("thumbs"), &path, 20, 30), Some(thumb));
         let _ = fs::remove_dir_all(&dir);
     }
 }

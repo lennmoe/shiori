@@ -82,6 +82,18 @@ pub async fn thumbnail(
     .await
 }
 
+#[tauri::command(async)]
+pub fn cached_thumbnails(shared: SharedState, paths: Vec<String>, width: u32, height: u32) -> Vec<Option<String>> {
+    let thumbs = shared.data_dir.join("cache").join("thumbs");
+    paths
+        .iter()
+        .map(|path| {
+            images::cached_thumbnail(&thumbs, Path::new(path), width, height)
+                .map(|thumb| thumb.to_string_lossy().to_string())
+        })
+        .collect()
+}
+
 fn inside_root(shared: &SharedState, path: &Path) -> bool {
     let cfg = shared.config.lock().unwrap();
     let canonical = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
@@ -128,11 +140,6 @@ pub fn open_path(path: String) -> Result<(), String> {
     shell::open(&path)
 }
 
-#[tauri::command(async)]
-pub fn show_in_folder(path: String) -> Result<(), String> {
-    shell::show_in_folder(Path::new(&path))
-}
-
 fn safe_to_open(path: &Path) -> bool {
     if path.is_dir() {
         return true;
@@ -143,6 +150,11 @@ fn safe_to_open(path: &Path) -> bool {
         .unwrap_or("")
         .to_ascii_lowercase();
     path.is_file() && ["png", "jpg", "jpeg", "webp", "gif", "bmp", "mp4"].contains(&ext.as_str())
+}
+
+#[tauri::command(async)]
+pub fn show_in_folder(path: String) -> Result<(), String> {
+    shell::show_in_folder(Path::new(&path))
 }
 
 #[tauri::command(async)]
