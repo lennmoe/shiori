@@ -251,6 +251,7 @@ main {
   flex-direction: column;
   gap: 14px;
   max-width: 1720px;
+  margin-inline: auto;
   animation: rise 0.28s var(--ease);
 }
 
@@ -808,6 +809,46 @@ html.has-bg .now-chip {
   line-height: 1.45;
 }
 
+.data-path-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.data-path {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.local-backup-card {
+  margin-top: 12px;
+}
+
+.local-backups {
+  display: flex;
+  flex-direction: column;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.local-backup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 80px auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.local-backup:first-child {
+  border-top: 0;
+}
+
+.local-backup > .muted {
+  text-align: right;
+}
+
 .backup-card-actions {
   margin-top: auto;
 }
@@ -917,3 +958,8 @@ html.has-bg .now-chip {
   height: 38px;
   box-sizing: border-box;
 }
+
+.export-pick { display: flex; flex-direction: column; gap: 10px; min-width: 320px; }
+.export-pick p { margin: 0; }
+.export-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.export-size { font-variant-numeric: tabular-nums; white-space: nowrap; }

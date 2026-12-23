@@ -17,9 +17,51 @@ pub fn backup_default_name() -> String {
 }
 
 #[tauri::command]
-pub async fn export_data(shared: SharedState<'_>, path: String) -> Result<usize, String> {
+pub async fn export_data(
+    shared: SharedState<'_>,
+    path: String,
+    shots: Option<bool>,
+    mascots: Option<bool>,
+) -> Result<usize, String> {
     let shared = Arc::clone(&shared);
-    blocking(move || backup::export(&shared.config.lock().unwrap(), &PathBuf::from(path))).await
+    let (shots, mascots) = (shots.unwrap_or(false), mascots.unwrap_or(false));
+    blocking(move || {
+        if !shots && !mascots {
+            return backup::export(&shared.config.lock().unwrap(), &PathBuf::from(path));
+        }
+        let (contents, extras) = {
+            let mut cfg = shared.config.lock().unwrap();
+            let shots = if shots { shot_folders(&mut cfg) } else { Vec::new() };
+            let mascots = if mascots { cfg.dir.join("mascots") } else { PathBuf::new() };
+            (backup::contents(&cfg, &[])?, backup::Extras { shots, mascots })
+        };
+        backup::export_everything(contents, &PathBuf::from(path), &extras)
+    })
+    .await
+}
+
+fn shot_folders(cfg: &mut crate::config::Config) -> Vec<(String, PathBuf)> {
+    let keys: Vec<String> = cfg.all_games().keys().cloned().collect();
+    keys.into_iter()
+        .filter_map(|key| {
+            let folder = crate::screenshots::folder_for(cfg, &key, false)?;
+            folder.is_dir().then_some((key, folder))
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub async fn export_sizes(shared: SharedState<'_>) -> Result<Value, String> {
+    let shared = Arc::clone(&shared);
+    blocking(move || {
+        let extras = {
+            let mut cfg = shared.config.lock().unwrap();
+            backup::Extras { shots: shot_folders(&mut cfg), mascots: cfg.dir.join("mascots") }
+        };
+        let (shots, mascots) = backup::extra_sizes(&extras);
+        Ok(serde_json::json!({ "shots": shots, "mascots": mascots }))
+    })
+    .await
 }
 
 #[tauri::command]
@@ -42,6 +84,29 @@ pub async fn import_data(
     shared.emit("settings-changed", settings);
     shared.emit("library-changed", serde_json::json!({}));
     Ok(count)
+}
+
+#[tauri::command]
+pub async fn list_backups(shared: SharedState<'_>) -> Result<Vec<backup::LocalBackup>, String> {
+    let shared = Arc::clone(&shared);
+    blocking(move || Ok(backup::list(&shared.config.lock().unwrap()))).await
+}
+
+#[tauri::command]
+pub async fn backup_now(shared: SharedState<'_>) -> Result<(), String> {
+    let shared = Arc::clone(&shared);
+    blocking(move || backup::save_local(&shared.config.lock().unwrap(), "manual").map(|_| ())).await
+}
+
+#[tauri::command]
+pub async fn delete_backup(shared: SharedState<'_>, name: String) -> Result<(), String> {
+    let shared = Arc::clone(&shared);
+    blocking(move || backup::remove_local(&shared.config.lock().unwrap(), &name)).await
+}
+
+#[tauri::command(async)]
+pub fn data_folder(shared: SharedState) -> String {
+    shared.config.lock().unwrap().dir.to_string_lossy().to_string()
 }
 
 #[tauri::command(async)]

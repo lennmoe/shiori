@@ -188,6 +188,12 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     mascot::start_watchdog(app.handle());
     mascot::start_tuck_watch(app.handle());
     clip::start_replay_watch(&shared);
+    chars::watch(Arc::clone(&shared));
+    let for_backup = Arc::clone(&shared);
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(30));
+        let _ = backup::daily(&for_backup.config.lock().unwrap());
+    });
     cloud::start_profile_sync(Arc::clone(&shared));
     cloud::start_unread_watch(app.handle().clone(), Arc::clone(&shared));
 
@@ -353,6 +359,11 @@ fn main() {
             commands::data::export_data,
             commands::data::import_data,
             commands::data::backup_folder,
+            commands::data::list_backups,
+            commands::data::data_folder,
+            commands::data::backup_now,
+            commands::data::export_sizes,
+            commands::data::delete_backup,
             commands::data::check_update,
             commands::data::install_update,
             commands::data::release_notes,
