@@ -219,6 +219,9 @@ pub fn sync_installed_version() {
 }
 
 pub fn download(release: &Release, dest: &Path) -> Result<PathBuf, String> {
+    if !release.url.starts_with(&format!("https://github.com/{REPO}/releases/download/")) {
+        return Err("the update link doesn't point to the official releases".into());
+    }
     let bytes = reqwest::blocking::Client::builder()
         .user_agent(format!("ShioriRPC/{CURRENT}"))
         .timeout(Duration::from_secs(120))
@@ -235,7 +238,7 @@ pub fn download(release: &Release, dest: &Path) -> Result<PathBuf, String> {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    let wrong_hash = !release.sha256.is_empty() && hash != release.sha256;
+    let wrong_hash = release.sha256.len() != 64 || hash != release.sha256;
     if wrong_size || wrong_hash {
         return Err("the downloaded file is incomplete or corrupted".into());
     }

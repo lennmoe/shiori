@@ -18,7 +18,10 @@ const LOGIN_WAIT: Duration = Duration::from_secs(300);
 const USER_AGENT: &str = concat!("ShioriRPC/", env!("CARGO_PKG_VERSION"));
 
 pub fn site() -> String {
-    let site = std::env::var("SHIORI_SYNC_SITE").unwrap_or_else(|_| SITE.to_string());
+    let site = std::env::var("SHIORI_SYNC_SITE")
+        .ok()
+        .filter(|_| cfg!(debug_assertions))
+        .unwrap_or_else(|| SITE.to_string());
     site.trim_end_matches('/').to_string()
 }
 

@@ -122,12 +122,27 @@ pub async fn copy_image_file(path: String) -> Result<(), String> {
 
 #[tauri::command(async)]
 pub fn open_path(path: String) -> Result<(), String> {
+    if !safe_to_open(Path::new(&path)) {
+        return Err("this file type can't be opened from here".into());
+    }
     shell::open(&path)
 }
 
 #[tauri::command(async)]
 pub fn show_in_folder(path: String) -> Result<(), String> {
     shell::show_in_folder(Path::new(&path))
+}
+
+fn safe_to_open(path: &Path) -> bool {
+    if path.is_dir() {
+        return true;
+    }
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    path.is_file() && ["png", "jpg", "jpeg", "webp", "gif", "bmp", "mp4"].contains(&ext.as_str())
 }
 
 #[tauri::command(async)]
