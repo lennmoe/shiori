@@ -14,6 +14,7 @@ const AUTO = [
   ["finished", "Completed"],
   ["stalled", "On Hold"],
   ["dropped", "Dropped"],
+  ["planned", "Plan to Read"],
 ];
 
 const VNDB_SKIP = [1, 2, 3, 4, 6];
@@ -52,16 +53,21 @@ let vndb = { at: 0, labels: [], covers: new Map(), token: "" };
 
 const part = (id) => $(`[data-id="${id}"]`, root);
 
+const ownCopy = (game) => game.has_path || !game.vndb_id;
+
 function unique(list) {
+  const installed = new Set(list.filter((game) => game.has_path && game.vndb_id).map((game) => game.vndb_id));
   const best = new Map();
   for (const game of list) {
-    const id = game.vndb_id || game.key;
-    const kept = best.get(id);
+    if (ownCopy(game) || installed.has(game.vndb_id)) {
+      continue;
+    }
+    const kept = best.get(game.vndb_id);
     if (!kept || game.playtime > kept.playtime) {
-      best.set(id, game);
+      best.set(game.vndb_id, game);
     }
   }
-  return list.filter((game) => best.get(game.vndb_id || game.key) === game);
+  return list.filter((game) => ownCopy(game) || best.get(game.vndb_id) === game);
 }
 
 function membersOf(collection) {
@@ -101,14 +107,7 @@ function artwork(list, coverKey) {
 
 function strip(list, coverKey, size) {
   const chosen = coverKey ? games.find((game) => game.key === coverKey) : null;
-  const seen = new Set();
-  const shown = [chosen, ...list]
-    .filter(Boolean)
-    .filter((game) => {
-      const id = game.vndb_id || game.key;
-      return !seen.has(id) && seen.add(id);
-    })
-    .slice(0, size);
+  const shown = unique([chosen, ...list].filter((game, index, all) => game && all.indexOf(game) === index)).slice(0, size);
   const slots = shown.length ? shown.map((game) => coverBox(game)) : [el("div", { class: "cover list-slot" })];
   return el("div", { class: `list-strip n${shown.length || 1}` }, ...slots);
 }

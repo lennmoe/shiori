@@ -256,6 +256,10 @@ input[type="color"] {
   color: var(--muted);
 }
 
+.status.planned {
+  color: color-mix(in srgb, var(--accent) 55%, var(--text));
+}
+
 .status.gone {
   color: var(--subtle);
   font-weight: 600;

@@ -271,7 +271,7 @@ fn diff(pulled: &Pulled, entry: Option<&Map<String, Value>>) -> Vec<Value> {
         return vec![json!({
             "field": "add",
             "vndb": { "status": pulled.status, "vote": pulled.vote, "finished_at": pulled.finished_at, "seconds": pulled.seconds, "private": pulled.private },
-            "checked": true,
+            "checked": pulled.status != "planned",
         })];
     };
     let mut out = Vec::new();
@@ -574,7 +574,7 @@ pub fn absorb_import(cfg: &mut crate::config::Config, key: &str, vn_id: &str) ->
     }
     let status = cfg.game(&imported).get("status").and_then(Value::as_str).unwrap_or("").to_string();
     let current = cfg.game(key).get("status").and_then(Value::as_str).unwrap_or("").to_string();
-    if !status.is_empty() && (current.is_empty() || current == "playing") {
+    if !status.is_empty() && status != "planned" && (current.is_empty() || current == "playing") {
         let finished = cfg.game(&imported).get("finished_at").and_then(Value::as_i64).unwrap_or(0);
         cfg.set_game(key, Map::from_iter([("status".into(), json!(status)), ("finished_at".into(), json!(finished))]));
     }

@@ -13,13 +13,14 @@ const MIN_INTERVAL: Duration = Duration::from_millis(500);
 const FIELDS: &str =
     "id,title,alttitle,titles.title,titles.latin,titles.lang,titles.official,aliases,released,rating,length_minutes,image.url,image.thumbnail,image.dims,image.sexual,image.violence";
 
-pub const LIST_LABELS: [(&str, i64); 4] = [
+const WISHLIST_LABEL: i64 = 5;
+pub const LIST_LABELS: [(&str, i64); 5] = [
     ("playing", 1),
     ("finished", 2),
     ("stalled", 3),
     ("dropped", 4),
+    ("planned", WISHLIST_LABEL),
 ];
-const WISHLIST_LABEL: i64 = 5;
 
 #[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct VnResult {
@@ -902,7 +903,7 @@ pub fn push_list_status(
         .map(|(name, _)| name.to_string())
         .unwrap_or_default();
 
-    if current == status || (!current.is_empty() && keep_existing) {
+    if current == status || (!current.is_empty() && current != "planned" && keep_existing) {
         return Ok((current, theirs));
     }
 
@@ -915,12 +916,11 @@ pub fn push_list_status(
     let Some((_, label)) = LIST_LABELS.iter().find(|(name, _)| *name == status) else {
         return Err(format!("unknown status {status}"));
     };
-    let mut others: Vec<i64> = all_labels.iter().copied().filter(|l| l != label).collect();
-    others.push(WISHLIST_LABEL);
+    let others: Vec<i64> = all_labels.iter().copied().filter(|l| l != label).collect();
 
     let mut changes = json!({"labels_set": [label], "labels_unset": others});
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-    if entry["started"].is_null() {
+    if status != "planned" && entry["started"].is_null() {
         changes["started"] = json!(dates.started.clone().unwrap_or_else(|| today.clone()));
     }
     if status == "finished" && entry["finished"].is_null() {

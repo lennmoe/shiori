@@ -3,7 +3,7 @@ import { call, openDialog, setCover } from "../ui.js";
 import { plural, t } from "../i18n.js";
 import { shortDuration } from "../format.js";
 
-const STATUS = { playing: "Reading", finished: "Finished", stalled: "Stalled", dropped: "Dropped", "": "No status" };
+const STATUS = { playing: "Reading", finished: "Finished", stalled: "Stalled", dropped: "Dropped", planned: "Plan to read", "": "No status" };
 
 const FILTERS = [
   ["changed", "Different"],
